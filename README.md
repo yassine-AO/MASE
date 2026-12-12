@@ -1,8 +1,8 @@
 # MASE V2 — Multi-Agent Simulation Engine
 
-> **Status: Phase 0 — Project Initialization**
+> **Status: Phase 1 — Core Contracts Implemented (`task-02-core-contracts`)**
 >
-> The repository currently contains only the planned directory structure and documentation. No functional MASE components, application code, or dependencies have been implemented or installed yet.
+> The shared Pydantic V2 contracts and `BaseAgent` interface are implemented and tested. Runtime components (orchestrator, router, message bus, shared memory, database, and services) are not yet implemented.
 
 ---
 
@@ -67,6 +67,21 @@ A typical request flows through MASE V2 as follows:
 - **Adapter Layer:** Abstracts external integrations (e.g., LLM providers, search tools, PDF extraction) behind clean interfaces so core logic stays decoupled.
 - **Trace Store & Simulation Replay:** Persists step-by-step execution events, messages, and metrics so past runs can be replayed, inspected, and debugged.
 - **Evaluation Framework:** Benchmarks agent configurations and routing strategies against quality, cost, and latency metrics.
+
+---
+
+### Core Contracts (Task 02)
+
+All shared data contracts and the abstract agent interface are implemented in `backend/agents/base.py` and `backend/schemas/` using Pydantic V2:
+
+- **Agent Contract** (`backend/agents/base.py`, `backend/schemas/agent.py`): `BaseAgent`, `AgentDefinition`, `AgentContext`, `AgentResult` (with status/output/error consistency), `ExecutionMetrics` (finite floats and token consistency)
+- **Message Contract** (`backend/schemas/message.py`): `Message` (JSON-compatible `JsonValue` payload)
+- **RunState Contract** (`backend/schemas/run.py`): `RunState` (lifecycle invariants and timestamp ordering) and `VALID_RUN_TRANSITIONS`
+- **Execution Plan Contract** (`backend/schemas/plan.py`): `ExecutionPlan`, `ExecutionStep` (DAG/cycle validation, unique dependencies, terminal `final_step_id`)
+- **Typed Event Contracts** (`backend/schemas/events.py`): `BaseEvent`, 13 frozen typed event/payload pairs (with replayable agent/message/tool outputs), `TraceEvent`, `TraceEventAdapter`
+- **Statuses & Errors** (`backend/schemas/enums.py`, `backend/schemas/errors.py`): Standardized enums, `NonEmptyStr`, `UtcDatetime`, and `ErrorResponse`
+
+See [docs/architecture/core-contracts.md](docs/architecture/core-contracts.md) for full technical documentation and [docs/architecture/MASE_Core_Contracts_Guide.pdf](docs/architecture/MASE_Core_Contracts_Guide.pdf) for the team developer guide.
 
 ---
 
@@ -311,4 +326,12 @@ To create a production build:
 ```bash
 cd frontend
 npm run build
+```
+
+### 4. Running Contract Tests (Pytest)
+
+From the repository root:
+
+```bash
+python -m pytest -v
 ```

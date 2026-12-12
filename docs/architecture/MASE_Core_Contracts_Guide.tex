@@ -1,0 +1,446 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{parskip}
+\sloppy
+
+% Palette inspired by MASE V2 Project Blueprint
+\definecolor{maseDark}{HTML}{0F172A}
+\definecolor{maseTeal}{HTML}{0F766E}
+\definecolor{maseTealLight}{HTML}{CCFBF1}
+\definecolor{maseAmber}{HTML}{B45309}
+\definecolor{maseAmberLight}{HTML}{FEF3C7}
+\definecolor{maseSlate}{HTML}{475569}
+\definecolor{maseBg}{HTML}{F8FAFC}
+\definecolor{maseBorder}{HTML}{CBD5E1}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=maseTeal,
+    urlcolor=maseTeal,
+    pdftitle={MASE V2 -- Core Contracts \& Developer Integration Guide},
+    pdfauthor={MASE V2 Team}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{maseSlate}\textbf{MASE V2} \,|\, Core Contracts \& Developer Integration Guide}
+\fancyhead[R]{\small\color{maseSlate}Task 02}
+\fancyfoot[L]{\small\color{maseSlate}Multi-Agent Simulation Engine}
+\fancyfoot[R]{\small\color{maseSlate}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\lstdefinestyle{masecode}{
+    backgroundcolor=\color{maseBg},
+    basicstyle=\ttfamily\footnotesize\color{maseDark},
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{maseSlate},
+    frame=single,
+    rulecolor=\color{maseBorder},
+    keywordstyle=\color{maseTeal}\bfseries,
+    stringstyle=\color{maseAmber},
+    showstringspaces=false,
+    tabsize=2,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    framexleftmargin=4pt,
+    framexrightmargin=4pt
+}
+\lstset{style=masecode}
+
+\newcommand{\sectionbanner}[2]{%
+    \vspace{0.4em}
+    {\noindent\color{maseTeal}\small\textbf{#1}}\\[-0.2em]
+    {\noindent\Large\bfseries\color{maseDark}#2}\par
+    \vspace{0.2em}
+    {\color{maseBorder}\hrule height 0.8pt}
+    \vspace{0.5em}
+}
+
+\newcommand{\badge}[2]{%
+    \tikz[baseline=(char.base)]{%
+        \node[rectangle,rounded corners=2pt,fill=#1,inner xsep=5pt,inner ysep=2pt,text=maseDark,font=\scriptsize\bfseries] (char) {#2};%
+    }%
+}
+
+\begin{document}
+
+% Title Header
+\begin{titlepage}
+    \thispagestyle{empty}
+    \vspace*{1.5cm}
+    {\color{maseTeal}\small\textbf{MASE V2 \,/\, TECHNICAL DEVELOPER GUIDE}}\\[0.5cm]
+    {\Huge\bfseries\color{maseDark} MASE V2 --- Core Contracts \&\\[0.2cm] Developer Integration Guide}\\[0.8cm]
+    {\large\color{maseSlate} Shared Pydantic V2 schemas, agent interfaces, execution plans, lifecycle rules, and typed events for parallel team development.}\\[1.5cm]
+
+    \begin{tikzpicture}
+        \node[rectangle,rounded corners=6pt,fill=maseBg,draw=maseBorder,line width=0.8pt,inner sep=14pt,text width=15.5cm] {
+            \textbf{\color{maseDark}Scope of This Guide (Task 02)}\\[0.4em]
+            \small\color{maseSlate}
+            This document covers the implemented core contracts in \texttt{backend/agents/} and \texttt{backend/schemas/}.
+            Runtime components (Orchestrator, Router, Agent Registry, Message Bus, Shared Memory, Database, and Services)
+            are \textbf{not implemented yet} and are clearly marked as \textit{Future Components} in all diagrams.
+        };
+    \end{tikzpicture}
+
+    \vfill
+    \begin{tabularx}{\textwidth}{l X}
+        \toprule
+        \textbf{Repository Branch} & \texttt{task-02-core-contracts} \\
+        \textbf{Single Source of Truth} & \texttt{backend/agents/base.py} and \texttt{backend/schemas/*.py} \\
+        \textbf{Validation Stack} & Python 3.11+, Pydantic V2, UUIDs, UTC-aware \texttt{datetime} \\
+        \textbf{Test Suite} & \texttt{tests/unit/test\_*.py} (Pytest) \\
+        \bottomrule
+    \end{tabularx}
+\end{titlepage}
+
+% ==============================================================================
+\sectionbanner{SECTION A}{Introduction}
+% ==============================================================================
+
+\subsection*{What is a software contract?}
+A software contract is a strict, explicit agreement on the shape, types, and validation rules of data exchanged between independent modules. In MASE V2, contracts specify what an agent receives, what it returns, how messages look on the bus, what constitutes a valid execution plan, and how trace events are structured.
+
+\subsection*{Why MASE V2 requires shared contracts}
+MASE V2 is built by three developers working in parallel across three ownership areas:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Student 1 (Backend / Core):} Orchestrator, Agent Registry, Message Bus, Shared Memory, API, and Trace Store.
+    \item \textbf{Student 2 (Agents / Services):} Brainstorm, Research, Document Analyzer, and external adapters.
+    \item \textbf{Student 3 (ML / Evaluation):} Learned Router, benchmark datasets, and evaluation metrics.
+\end{itemize}
+Without shared contracts, each developer would invent slightly different dictionary keys (e.g., \texttt{run\_id} vs.\ \texttt{execution\_id}, naive vs.\ UTC timestamps), causing silent runtime bugs when components are integrated.
+
+\subsection*{Why Python code instead of JSON documentation?}
+Static JSON or Markdown docs go stale quickly. Defining contracts in \textbf{Pydantic V2} Python classes provides:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Single source of truth:} Code, runtime validation, and JSON serialization all come from one class definition.
+    \item \textbf{Automatic rejection of invalid data:} Missing fields, unknown enums, naive timestamps, non-JSON objects, whitespace-only IDs, cyclic plans, and unexpected extra keys (\texttt{extra="forbid"}) fail immediately with clear errors.
+    \item \textbf{IDE autocompletion and static typing:} Developers catch mismatches before even running tests.
+\end{enumerate}
+
+% ==============================================================================
+\sectionbanner{SECTION B}{Repository Map}
+% ==============================================================================
+
+All Task 02 contracts live in \texttt{backend/agents/} and \texttt{backend/schemas/}, with unit tests in \texttt{tests/unit/}:
+
+\begin{lstlisting}[language=bash]
+backend/
+|-- agents/
+|   |-- __init__.py          # Exports BaseAgent
+|   `-- base.py              # Abstract BaseAgent interface
+`-- schemas/
+    |-- __init__.py          # Re-exports all contracts, enums, and helpers
+    |-- enums.py             # Enums + utc_now() + UtcDatetime validator
+    |-- errors.py            # ErrorResponse schema
+    |-- agent.py             # ExecutionMetrics, AgentDefinition, AgentContext, AgentResult
+    |-- message.py           # Message schema for Message Bus
+    |-- plan.py              # ExecutionStep, ExecutionPlan (DAG validator)
+    |-- run.py               # RunState + VALID_RUN_TRANSITIONS
+    `-- events.py            # BaseEvent, 13 typed events/payloads, TraceEventAdapter
+\end{lstlisting}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{File} & \textbf{Key Symbols} & \textbf{Responsibility} \\
+\midrule
+\texttt{backend/agents/base.py} & \texttt{BaseAgent} & Abstract async interface all specialized agents implement. \\
+\texttt{backend/schemas/enums.py} & \texttt{ServiceType}, \texttt{RunStatus}, \texttt{UtcDatetime} & Standardized enums and timezone-aware UTC enforcement. \\
+\texttt{backend/schemas/errors.py} & \texttt{ErrorResponse} & Safe, structured error reporting without secrets/tracebacks. \\
+\texttt{backend/schemas/agent.py} & \texttt{AgentDefinition}, \texttt{AgentContext}, \texttt{AgentResult} & Agent metadata, step input, output, and \texttt{ExecutionMetrics}. \\
+\texttt{backend/schemas/message.py} & \texttt{Message} & Standardized inter-agent message envelope. \\
+\texttt{backend/schemas/plan.py} & \texttt{ExecutionPlan}, \texttt{ExecutionStep} & Sequential/parallel DAG plans with cycle detection. \\
+\texttt{backend/schemas/run.py} & \texttt{RunState}, \texttt{VALID\_RUN\_TRANSITIONS} & Isolated per-run state and validated status transitions. \\
+\texttt{backend/schemas/events.py} & \texttt{TraceEvent}, \texttt{TraceEventAdapter} & 13 discriminated event/payload pairs for traces and replay. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+% ==============================================================================
+\sectionbanner{SECTION C}{Contract Reference}
+% ==============================================================================
+
+\subsection*{1. Agent Contract (\texttt{backend/agents/base.py}, \texttt{backend/schemas/agent.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} The uniform contract every specialized agent implements and the input/output payloads for a single execution step.
+    \item \textbf{Classes:} \texttt{BaseAgent} (ABC), \texttt{AgentDefinition}, \texttt{AgentContext}, \texttt{AgentResult}, \texttt{ExecutionMetrics}.
+    \item \textbf{Key Fields:} \texttt{AgentDefinition(agent\_id, name, description, service, capabilities, required\_tools)}; \texttt{AgentContext(run\_id, step\_id, user\_input, previous\_outputs, metadata)}; \texttt{AgentResult(agent\_id, step\_id, output, status, metrics, error)}.
+    \item \textbf{Consistency:} \texttt{SUCCESS} requires \texttt{error=None}; \texttt{FAILED} requires an \texttt{ErrorResponse}; \texttt{SKIPPED} requires \texttt{error=None} and \texttt{output=\{\}}. \texttt{ExecutionMetrics} rejects \texttt{NaN}/\texttt{Inf} and enforces \texttt{total\_tokens == prompt\_tokens + completion\_tokens} when all three are set.
+    \item \textbf{Future Consumers:} Agent Registry, Orchestrator, Brainstorm/Research/Document Analyzer agents.
+\end{itemize}
+\begin{lstlisting}[language=Python]
+from backend.agents import BaseAgent
+from backend.schemas import AgentContext, AgentDefinition, AgentExecutionStatus, AgentResult, ServiceType
+
+class IdeatorAgent(BaseAgent):
+    @property
+    def definition(self) -> AgentDefinition:
+        return AgentDefinition(
+            agent_id="brainstorm.ideator", name="Ideator",
+            description="Generates initial ideas.", service=ServiceType.BRAINSTORM,
+            capabilities=["idea_generation"], required_tools=["llm"],
+        )
+
+    async def execute(self, context: AgentContext) -> AgentResult:
+        return AgentResult(
+            agent_id=self.agent_id, step_id=context.step_id,
+            output={"ideas": ["Carpool pass"]}, status=AgentExecutionStatus.SUCCESS,
+        )
+\end{lstlisting}
+
+\subsection*{2. Message Contract (\texttt{backend/schemas/message.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} A structured communication packet sent between agents or core components.
+    \item \textbf{Fields:} \texttt{message\_id} (UUID), \texttt{run\_id} (UUID), \texttt{sender} (str), \texttt{recipient} (str | None), \texttt{message\_type} (\texttt{MessageType}), \texttt{payload} (dict), \texttt{timestamp} (\texttt{UtcDatetime}).
+    \item \textbf{Future Consumers:} Message Bus, Orchestrator, Trace Store.
+\end{itemize}
+\begin{lstlisting}
+{
+  "message_id": "2c8d3f6a-4f3d-4a2e-9b25-1b9c1d3e4f50",
+  "run_id": "11111111-2222-3333-4444-555555555555",
+  "sender": "brainstorm.ideator",
+  "recipient": "brainstorm.critic",
+  "message_type": "task.result",
+  "payload": {"ideas": ["Campus carpool pass"]},
+  "timestamp": "2026-12-11T09:30:00Z"
+}
+\end{lstlisting}
+
+\subsection*{3. RunState Contract (\texttt{backend/schemas/run.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} The isolated runtime state of one user request from creation to completion. Separate instances never share mutable containers.
+    \item \textbf{Fields:} \texttt{run\_id}, \texttt{service}, \texttt{user\_input}, \texttt{status} (\texttt{RunStatus}), \texttt{plan\_id}, \texttt{completed\_steps}, \texttt{intermediate\_outputs}, \texttt{final\_result}, \texttt{errors}, \texttt{created\_at}, \texttt{updated\_at}, \texttt{started\_at}, \texttt{completed\_at}.
+    \item \textbf{Methods:} \texttt{can\_transition\_to(target)} and \texttt{transition\_to(target, *, final\_result=None, error=None)} atomically validate the candidate state before updating \texttt{RunState} (rejected transitions leave state unchanged; direct \texttt{status} assignment is blocked). Enforces \texttt{VALID\_RUN\_TRANSITIONS}, timestamp ordering (\texttt{updated\_at >= started\_at/completed\_at}), and completed/failed invariants.
+    \item \textbf{Future Consumers:} Shared Memory, Orchestrator, FastAPI endpoints.
+\end{itemize}
+\begin{lstlisting}[language=Python]
+from backend.schemas import RunState, RunStatus, ServiceType
+
+state = RunState(service=ServiceType.BRAINSTORM, user_input="Propose 5 ideas")
+state.transition_to(RunStatus.RUNNING)
+state.completed_steps.append("ideate")
+state.transition_to(RunStatus.COMPLETED, final_result={"ideas": ["Carpool pass"]})
+\end{lstlisting}
+
+\subsection*{4. ExecutionPlan Contract (\texttt{backend/schemas/plan.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} A validated Directed Acyclic Graph (DAG) of \texttt{ExecutionStep}s for a service.
+    \item \textbf{Validation:} Rejects empty plans, duplicate \texttt{step\_id}s, duplicate \texttt{depends\_on} entries, self-dependencies, unknown dependencies, circular dependencies, and non-terminal or invalid \texttt{final\_step\_id}. Disconnected auxiliary steps are permitted by the schema.
+    \item \textbf{Future Consumers:} Agent Registry, Router, Orchestrator.
+\end{itemize}
+\begin{lstlisting}
+{
+  "plan_id": "brainstorm.parallel",
+  "service": "brainstorm",
+  "steps": [
+    {"step_id": "ideate_a", "agent_id": "brainstorm.ideator_a", "depends_on": []},
+    {"step_id": "ideate_b", "agent_id": "brainstorm.ideator_b", "depends_on": []},
+    {"step_id": "refine", "agent_id": "brainstorm.refiner", "depends_on": ["ideate_a", "ideate_b"]}
+  ],
+  "final_step_id": "refine"
+}
+\end{lstlisting}
+
+\subsection*{5. Typed Event Contracts (\texttt{backend/schemas/events.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} A discriminated union (\texttt{TraceEvent}) of 13 lifecycle, agent, message, and tool events sharing a common \texttt{BaseEvent} envelope (\texttt{event\_id}, \texttt{run\_id}, \texttt{sequence\_number}, \texttt{timestamp}).
+    \item \textbf{Validation \& Replay:} Each \texttt{event\_type} strictly accepts only its matching frozen payload schema. \texttt{AgentCompletedPayload} (\texttt{output}), \texttt{MessageSentPayload} (\texttt{payload}), and \texttt{ToolCompletedPayload} (\texttt{result}) preserve actual JSON-compatible outputs for replay without re-calling models. Use \texttt{TraceEventAdapter.validate\_json(...)} to deserialize any event.
+    \item \textbf{Future Consumers:} Message Bus, WebSocket streaming, Trace Store, Replay, Evaluation.
+\end{itemize}
+\begin{lstlisting}[language=Python]
+from uuid import uuid4
+from backend.schemas import AgentStartedEvent, AgentStartedPayload, TraceEventAdapter
+
+ev = AgentStartedEvent(
+    run_id=uuid4(), sequence_number=1,
+    payload=AgentStartedPayload(agent_id="brainstorm.ideator", step_id="ideate"),
+)
+restored = TraceEventAdapter.validate_json(ev.model_dump_json())
+\end{lstlisting}
+
+\subsection*{6. Error Contract (\texttt{backend/schemas/errors.py})}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Represents:} A safe, standardized error payload (\texttt{ErrorResponse}) with \texttt{error\_code} (\texttt{ErrorCode}), \texttt{message}, optional \texttt{run\_id}/\texttt{step\_id}/\texttt{agent\_id}, \texttt{retryable} flag, and optional \texttt{details}. Never include credentials or raw tracebacks.
+\end{itemize}
+
+\newpage
+% ==============================================================================
+\sectionbanner{SECTION D}{Visual Architecture}
+% ==============================================================================
+
+Legend: \badge{maseTealLight}{Implemented Contract (Task 02)} \quad \badge{maseAmberLight}{Future Component (Not Yet Implemented)}
+
+\subsection*{1. How Shared Contracts Connect MASE V2 Components}
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.1cm,
+    future/.style={rectangle,rounded corners=4pt,draw=maseAmber,fill=maseAmberLight,line width=0.8pt,minimum width=2.8cm,minimum height=0.85cm,align=center,font=\small\bfseries},
+    contract/.style={rectangle,rounded corners=4pt,draw=maseTeal,fill=maseTealLight,line width=0.9pt,minimum width=2.6cm,minimum height=0.75cm,align=center,font=\small\bfseries},
+    arr/.style={-{Stealth[length=2.2mm]},thick,color=maseSlate}
+]
+    \node[future] (router) {Router\\(Future)};
+    \node[contract,right=of router] (plan) {ExecutionPlan\\(Contract)};
+    \node[future,right=of plan] (orch) {Orchestrator\\(Future)};
+    \node[contract,below=of orch] (run) {RunState\\(Contract)};
+    \node[contract,left=of run] (ctx) {AgentContext /\\AgentResult};
+    \node[future,left=of ctx] (agent) {BaseAgent\\Impls (Future)};
+    \node[contract,below=of ctx] (msg) {Message\\(Contract)};
+    \node[contract,below=of run] (ev) {TraceEvent\\(Contract)};
+    \node[future,right=of ev] (trace) {Trace Store \&\\Replay (Future)};
+
+    \draw[arr] (router) -- (plan);
+    \draw[arr] (plan) -- (orch);
+    \draw[arr] (orch) -- (run);
+    \draw[arr] (orch) -- (ctx);
+    \draw[arr] (ctx) -- (agent);
+    \draw[arr] (agent) -- (msg);
+    \draw[arr] (orch) -- (ev);
+    \draw[arr] (ev) -- (trace);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{2. Common Agent Interface \& Message Communication}
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.7cm and 1.0cm,
+    contract/.style={rectangle,rounded corners=4pt,draw=maseTeal,fill=maseTealLight,line width=0.8pt,minimum width=2.6cm,minimum height=0.8cm,align=center,font=\small},
+    future/.style={rectangle,rounded corners=4pt,draw=maseAmber,fill=maseAmberLight,line width=0.8pt,minimum width=2.6cm,minimum height=0.8cm,align=center,font=\small},
+    arr/.style={-{Stealth[length=2.2mm]},thick,color=maseSlate}
+]
+    \node[contract] (c) {\textbf{AgentContext}\\run\_id, step\_id, previous\_outputs};
+    \node[contract,right=of c] (ba) {\textbf{BaseAgent}\\async execute(context)};
+    \node[contract,right=of ba] (r) {\textbf{AgentResult}\\output, status, metrics};
+    \node[future,below=0.8cm of ba] (bus) {\textbf{Message Bus (Future)}\\transports \texttt{Message} + emits \texttt{MessageSentEvent}};
+
+    \draw[arr] (c) -- (ba);
+    \draw[arr] (ba) -- (r);
+    \draw[arr] (ba) -- (bus);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{3. Run Lifecycle (\texttt{RunState.transition\_to})}
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.7cm and 1.2cm,
+    st/.style={rectangle,rounded corners=10pt,draw=maseTeal,fill=maseTealLight,line width=0.8pt,minimum width=2.2cm,minimum height=0.7cm,font=\small\bfseries},
+    term/.style={rectangle,rounded corners=10pt,draw=maseDark,fill=maseBg,line width=0.9pt,minimum width=2.2cm,minimum height=0.7cm,font=\small\bfseries},
+    arr/.style={-{Stealth[length=2.2mm]},thick,color=maseSlate}
+]
+    \node[st] (pend) {pending};
+    \node[st,right=of pend] (run) {running};
+    \node[term,right=of run] (comp) {completed};
+    \node[term,below=0.7cm of run] (fail) {failed};
+    \node[term,below=0.7cm of pend] (canc) {cancelled};
+
+    \draw[arr] (pend) -- (run);
+    \draw[arr] (pend) -- (canc);
+    \draw[arr] (pend) -- (fail);
+    \draw[arr] (run) -- (comp);
+    \draw[arr] (run) -- (fail);
+    \draw[arr] (run) -- (canc);
+\end{tikzpicture}
+\end{center}
+
+\subsection*{4. Sequential vs.\ Parallel Execution Plans \& Event-to-Replay Pipeline}
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.5cm and 0.9cm,
+    planstep/.style={rectangle,rounded corners=3pt,draw=maseTeal,fill=maseTealLight,line width=0.8pt,minimum width=1.9cm,minimum height=0.65cm,font=\footnotesize\bfseries},
+    future/.style={rectangle,rounded corners=3pt,draw=maseAmber,fill=maseAmberLight,line width=0.8pt,minimum width=2.2cm,minimum height=0.65cm,font=\footnotesize\bfseries},
+    arr/.style={-{Stealth[length=2mm]},thick,color=maseSlate}
+]
+    % Sequential
+    \node[planstep] (s1) {ideate};
+    \node[planstep,right=of s1] (s2) {critique};
+    \node[planstep,right=of s2] (s3) {refine};
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+
+    % Parallel
+    \node[planstep,below=0.9cm of s1] (p1) {ideate\_a};
+    \node[planstep,below=0.35cm of p1] (p2) {ideate\_b};
+    \node[planstep,right=1.1cm of p1,yshift=-0.45cm] (p3) {synthesize};
+    \draw[arr] (p1) -- (p3);
+    \draw[arr] (p2) -- (p3);
+
+    % Events -> Trace -> Replay
+    \node[planstep,right=1.4cm of s3] (ev) {TraceEvent};
+    \node[future,below=0.55cm of ev] (db) {Trace Store (DB)};
+    \node[future,below=0.55cm of db] (rep) {Replay (No LLM)};
+    \draw[arr] (ev) -- (db);
+    \draw[arr] (db) -- (rep);
+\end{tikzpicture}
+\end{center}
+
+\newpage
+% ==============================================================================
+\sectionbanner{SECTION E}{Practical Developer Guide}
+% ==============================================================================
+
+\subsection*{How Each Team Member Uses the Contracts}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Agents (Brainstorm, Research, Document Analyzer):} Subclass \texttt{BaseAgent}, return \texttt{AgentDefinition}, implement \texttt{async def execute(context: AgentContext) -> AgentResult}. Read prior step outputs from \texttt{context.previous\_outputs}.
+    \item \textbf{Agent Registry:} Index \texttt{AgentDefinition} objects by \texttt{agent\_id} and store validated \texttt{ExecutionPlan} definitions.
+    \item \textbf{Message Bus:} Accept and route \texttt{Message} instances; emit \texttt{MessageSentEvent} on each dispatch.
+    \item \textbf{Shared Memory:} Store one isolated \texttt{RunState} per \texttt{run\_id}; update \texttt{completed\_steps} and \texttt{intermediate\_outputs} as steps finish.
+    \item \textbf{Orchestrator:} Schedule \texttt{ExecutionPlan} steps respecting \texttt{depends\_on} (sequentially or with \texttt{asyncio.gather} for parallel steps), call \texttt{RunState.transition\_to(...)}, and emit \texttt{TraceEvent}s.
+    \item \textbf{Router:} Select a valid \texttt{ExecutionPlan} for the requested \texttt{ServiceType} and emit \texttt{PlanSelectedEvent}.
+    \item \textbf{API \& Trace Store:} Serialize \texttt{RunState} and \texttt{TraceEvent}s to JSON/DB and stream events over WebSocket; replay with \texttt{TraceEventAdapter.validate\_json(...)}.
+\end{itemize}
+
+\subsection*{Key Integration Decisions}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Full Plan Execution:} The Orchestrator executes all steps declared in the selected \texttt{ExecutionPlan} unless the plan is explicitly changed by routing.
+    \item \textbf{Trace Snapshot Isolation:} The Trace Store must capture independent serialized snapshots of events so nested payload mutations cannot alter historical traces.
+    \item \textbf{Event Sequencing:} Event \texttt{sequence\_number} values must be unique and increasing within each run.
+    \item \textbf{Execution Policies:} Timeout and retry policies belong to the future Orchestrator, not the static contract schemas.
+\end{itemize}
+
+\subsection*{Preview: Future Brainstorm Service Integration (Illustration Only)}
+When implementing \texttt{backend/services/brainstorm/} in a later task, you will wire existing contracts like this:
+\begin{lstlisting}[language=Python]
+from backend.schemas import ExecutionPlan, ExecutionStep, ServiceType
+
+BRAINSTORM_PLAN = ExecutionPlan(
+    plan_id="brainstorm.standard",
+    service=ServiceType.BRAINSTORM,
+    steps=[
+        ExecutionStep(step_id="ideate", agent_id="brainstorm.ideator"),
+        ExecutionStep(step_id="critique", agent_id="brainstorm.critic", depends_on=["ideate"]),
+        ExecutionStep(step_id="refine", agent_id="brainstorm.refiner", depends_on=["critique"]),
+    ],
+    final_step_id="refine",
+)
+\end{lstlisting}
+
+% ==============================================================================
+\sectionbanner{SECTION F}{Testing and Development Rules}
+% ==============================================================================
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Run all contract tests:} \texttt{python -m pytest -v} from the repository root (no API keys or DB required).
+    \item \textbf{Validate a contract:} Instantiate any Pydantic model or call \texttt{Model.model\_validate(data)} / \texttt{TraceEventAdapter.validate\_json(raw)}. Invalid types, missing fields, extra keys, naive timestamps, or cyclic plans raise \texttt{ValidationError}.
+    \item \textbf{Serialize / Deserialize:} Use \texttt{obj.model\_dump\_json()} and \texttt{Model.model\_validate\_json(raw\_json)}.
+    \item \textbf{Never redefine contracts:} Always \texttt{from backend.schemas import ...} and \texttt{from backend.agents import BaseAgent}. Duplicating schemas in service folders breaks compatibility.
+    \item \textbf{Changing contracts safely:} Propose the change in a PR, update the Pydantic model in \texttt{backend/schemas/}, add/update unit tests in \texttt{tests/unit/}, and get team agreement before merging.
+\end{itemize}
+
+\end{document}
