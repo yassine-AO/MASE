@@ -72,6 +72,12 @@ class EventStream:
         """Return detached events, including independent nested JSON values."""
         return tuple(events.TraceEventAdapter.validate_json(raw) for raw in self._history)
 
+    async def wait_for_publication(self) -> None:
+        """Wake on the next event, including run termination."""
+        if self._closed:
+            raise EOFError("Run event stream is closed.")
+        await self._changed.wait()
+
     async def subscribe(self) -> AsyncIterator[events.TraceEvent]:
         """Replay the current history, then follow new events until run termination."""
         index = 0
