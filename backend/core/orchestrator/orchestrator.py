@@ -5,6 +5,7 @@ import asyncio
 from backend.core.memory import RunMemory
 from backend.core.message_bus import EventStream, MessageBus
 from backend.core.orchestrator.agent_resolver import AgentResolver
+from backend.core.orchestrator.execution_policy import ExecutionPolicy
 from backend.core.orchestrator.scheduler import DependencyScheduler
 from backend.core.registry import RegistryError
 from backend.schemas import events
@@ -19,7 +20,10 @@ from backend.schemas.run import RunState
 class Orchestrator:
     """Reuse the resolver across runs. Pass a fresh stream to observe a run."""
 
-    def __init__(self, resolver: AgentResolver) -> None:
+    def __init__(
+        self, resolver: AgentResolver, *, policy: ExecutionPolicy | None = None
+    ) -> None:
+        self._policy = policy if policy is not None else ExecutionPolicy()
         self._resolver = resolver
 
     async def execute(
@@ -30,7 +34,7 @@ class Orchestrator:
             stream = EventStream(run_state.run_id)
         elif stream.run_id != run_state.run_id or stream.history():
             raise ValueError("Expected an empty event stream for this run.")
-        execution = _Execution(self._resolver, run_state, plan, stream)
+        execution = _Execution(self._resolver, run_state, plan, stream, self._policy)
         return await execution.run()
 
 
@@ -38,8 +42,10 @@ class _Execution:
     """Own all mutable resources for one invocation."""
 
     def __init__(
-        self, resolver: AgentResolver, state: RunState, plan: ExecutionPlan, stream: EventStream
+        self, resolver: AgentResolver, state: RunState, plan: ExecutionPlan,
+        stream: EventStream, policy: ExecutionPolicy,
     ) -> None:
+        self.policy = policy
         self.resolver = resolver
         self.service = state.service
         self.scheduler = DependencyScheduler(plan)
@@ -115,40 +121,77 @@ class _Execution:
 
     async def _execute_step(self, step: ExecutionStep) -> ErrorResponse | None:
         context = await self._context(step)
-        self.stream.publish(events.AgentStartedPayload(
-            agent_id=step.agent_id, step_id=step.step_id
-        ))
+        # Keep one scheduler claim and one set of messages across all attempts.
+        attempt = 1
+        while True:
+            self.stream.publish(events.AgentStartedPayload(
+                agent_id=step.agent_id, step_id=step.step_id
+            ))
+            outcome = await self._attempt(step, context, attempt)
+            # An agent may translate a cancellation into a provider exception.
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise asyncio.CancelledError
+            if isinstance(outcome, AgentResult):
+                self.memory.record_success(context, outcome)
+                self.stream.publish(events.AgentCompletedPayload(
+                    agent_id=step.agent_id, step_id=step.step_id,
+                    output=outcome.output, metrics=outcome.metrics,
+                ))
+                return None
+
+            self.stream.publish(events.AgentFailedPayload(
+                agent_id=step.agent_id, step_id=step.step_id, error=outcome
+            ))
+            if not outcome.retryable or attempt > self.policy.max_retries:
+                return outcome
+            attempt += 1
+            await asyncio.sleep(self.policy.retry_delay_seconds)
+
+    async def _attempt(
+        self, step: ExecutionStep, context: AgentContext, attempt: int
+    ) -> AgentResult | ErrorResponse:
         code = ErrorCode.AGENT_EXECUTION_FAILED
+        retryable = False
         try:
             agent = self.resolver.resolve(step.agent_id)
             if agent.definition.service != self.service:
                 raise ValueError("Agent service mismatch.")
-            raw = await agent.execute(context.model_copy(deep=True))
+            async with asyncio.timeout(self.policy.timeout_seconds) as deadline:
+                raw = await agent.execute(context.model_copy(deep=True))
+            # Reject late results even when an agent suppresses cancellation.
+            if deadline.expired():
+                raise TimeoutError
             if not isinstance(raw, AgentResult):
                 raise TypeError("Expected an agent result.")
             result = AgentResult.model_validate(raw.model_dump(warnings=False))
             if result.agent_id != step.agent_id or result.step_id != step.step_id:
                 raise ValueError("Agent returned a mismatched result.")
             if result.status == AgentExecutionStatus.SUCCESS:
-                self.memory.record_success(context, result)
-                self.stream.publish(events.AgentCompletedPayload(
-                    agent_id=step.agent_id, step_id=step.step_id,
-                    output=result.output, metrics=result.metrics,
-                ))
-                return None
+                return result
             if result.error is not None:
-                code = result.error.error_code
+                error = result.error
+                if (error.run_id not in (None, context.run_id)
+                        or error.step_id not in (None, step.step_id)
+                        or error.agent_id not in (None, step.agent_id)):
+                    raise ValueError("Mismatched error identifiers.")
+                code = error.error_code
+                retryable = error.retryable
+        except TimeoutError:
+            code = ErrorCode.TIMEOUT_ERROR
+            retryable = True
         except RegistryError as exc:
             code = exc.error_code
         except Exception:
-            # Never forward raw provider exceptions or validation inputs.
+            # Do not expose untrusted exception text or validation inputs.
             code = ErrorCode.AGENT_EXECUTION_FAILED
 
-        error = ErrorResponse(
-            error_code=code, message="Agent step failed.", run_id=context.run_id,
-            step_id=step.step_id, agent_id=step.agent_id,
+        return ErrorResponse(
+            error_code=code,
+            message="Agent timed out." if code == ErrorCode.TIMEOUT_ERROR else "Agent step failed.",
+            run_id=context.run_id,
+            step_id=step.step_id,
+            agent_id=step.agent_id,
+            retryable=retryable,
+            details={"attempt": attempt, "max_attempts": self.policy.max_retries + 1},
         )
-        self.stream.publish(events.AgentFailedPayload(
-            agent_id=step.agent_id, step_id=step.step_id, error=error
-        ))
-        return error
