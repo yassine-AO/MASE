@@ -1,8 +1,8 @@
 # MASE V2 — Multi-Agent Simulation Engine
 
-> **Task 04 — Async orchestration and typed messaging**
+> **Task 05 — Brainstorm service and unified LLM adapter**
 >
-> The rule router and in-memory engine run all three Brainstorm plans with simulated agents. See the [runtime guide](docs/architecture/orchestration-and-message-bus.md) for an offline example and integration notes.
+> The Brainstorm service runs all three Brainstorm plans (`simple`, `standard`, `advanced`) with concrete `BaseAgent` implementations and a unified `BaseLLMAdapter`. See the [Brainstorm guide](docs/architecture/brainstorm-service.md) and [runtime guide](docs/architecture/orchestration-and-message-bus.md) for offline examples and integration notes.
 
 ---
 
@@ -173,10 +173,10 @@ MASE/
 - `backend/core/memory/` — Isolates per-run state and builds agent contexts.
 - `backend/agents/` — Defines BaseAgent for service implementations.
 - `backend/services/` — Will contain the high-level service workflows built on top of the core engine.
-- `backend/services/brainstorm/` — Will implement the Brainstorm Engine workflow (idea generation, critique, and refinement).
+- `backend/services/brainstorm/` — Implements the Brainstorm Engine workflow (idea generation, critique, feasibility analysis, and synthesis).
 - `backend/services/research/` — Will implement the Research Engine workflow (information retrieval, source analysis, and fact verification).
 - `backend/services/document_analyzer/` — Will implement the Document Analyzer workflow (PDF ingestion, claim verification, and page-referenced summaries).
-- `backend/adapters/` — Will provide clean adapter interfaces to external APIs and tools (e.g., LLM providers, search, PDF parsing).
+- `backend/adapters/` — Provides unified adapter interfaces to external APIs and tools (e.g., `BaseLLMAdapter`, `MockLLMAdapter`, `OpenAICompatibleLLMAdapter`).
 - `backend/router/` — Selects a Brainstorm plan using deterministic rules.
 - `backend/database/` — Will contain database models, connection setup, migrations, and trace storage persistence.
 - `backend/schemas/` — Defines the shared Pydantic contracts.

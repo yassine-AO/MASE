@@ -1,0 +1,267 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tcolorbox}
+
+% Palette
+\definecolor{navy}{HTML}{1E293B}
+\definecolor{blueaccent}{HTML}{2563EB}
+\definecolor{tealaccent}{HTML}{0D9488}
+\definecolor{amberaccent}{HTML}{D97706}
+\definecolor{purpleaccent}{HTML}{7C3AED}
+\definecolor{slatebg}{HTML}{F8FAFC}
+\definecolor{slateborder}{HTML}{CBD5E1}
+\definecolor{codebg}{HTML}{F1F5F9}
+\definecolor{muted}{HTML}{475569}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blueaccent,
+    urlcolor=blueaccent,
+    pdftitle={MASE V2 -- Task 05: Brainstorm Service \& Unified LLM Adapter},
+    pdfauthor={MASE V2 Team}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{muted}{MASE V2 -- Architecture \& Handoff Guide}}
+\rhead{\small\textcolor{muted}{Task 05: Brainstorm Service}}
+\cfoot{\small\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slateborder},
+    breaklines=true,
+    columns=flexible,
+    keepspaces=true
+}
+
+\newtcolorbox{callout}[2][blueaccent]{
+    colback=slatebg,
+    colframe=#1,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    title={\textbf{\small #2}},
+    fonttitle=\sffamily
+}
+
+\newcommand{\filepath}[1]{\texttt{\small\textcolor{navy}{#1}}}
+
+\begin{document}
+
+% Header Banner
+\begin{center}
+    {\LARGE\sffamily\bfseries\textcolor{navy}{MASE V2 --- Multi-Agent Simulation Engine}}\\[6pt]
+    {\Large\sffamily\textcolor{blueaccent}{Task 05: Brainstorm Service \& Unified LLM Adapter}}\\[8pt]
+    {\small\textcolor{muted}{Architecture Guide, Previous Tasks Recap (01--04), Diagrams, File Paths \& Team Handoff}}
+\end{center}
+
+\vspace{4pt}
+\hrule
+\vspace{10pt}
+
+\begin{callout}[tealaccent]{Executive Summary}
+Task 05 delivers the first production AI service in MASE V2. It connects a \textbf{unified async LLM adapter} (supporting both offline deterministic mocks and live \textbf{Groq Cloud} / OpenAI-compatible APIs) to four concrete \textbf{Brainstorm agents} (\texttt{IdeaGeneratorAgent}, \texttt{CriticAgent}, \texttt{FeasibilityAnalystAgent}, and \texttt{SynthesizerAgent}), orchestrated by Task 04's async engine and routed by Task 03's deterministic \texttt{RuleRouter}. All \textbf{197 automated tests} (174 existing + 23 new) pass offline without external API keys.
+\end{callout}
+
+\section{Foundation: What Previous Tasks (01--04) Built}
+
+Before Task 05 could execute real AI agents, Tasks 01 through 04 established the repository structure, shared Pydantic contracts, deterministic routing, and async orchestration engine.
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.85cm and 0.9cm,
+    box/.style={draw=slateborder, rounded corners=4pt, fill=slatebg, text width=3.1cm, align=center, inner sep=6pt, font=\sffamily\footnotesize},
+    titlebox/.style={font=\sffamily\bfseries\footnotesize},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=navy}
+]
+    \node[box, draw=tealaccent] (t1) {\textbf{\textcolor{tealaccent}{Task 01: Setup}}\\FastAPI skeleton, React/Vite UI, \texttt{.env.example}, pytest};
+    \node[box, draw=blueaccent, right=of t1] (t2) {\textbf{\textcolor{blueaccent}{Task 02: Contracts}}\\Pydantic V2 schemas, \texttt{BaseAgent}, \texttt{RunState}, \texttt{TraceEvent}};
+    \node[box, draw=purpleaccent, right=of t2] (t3) {\textbf{\textcolor{purpleaccent}{Task 03: Router}}\\ \texttt{AgentRegistry}, \texttt{PlanRegistry}, \texttt{RuleRouter}, MVP catalog};
+    \node[box, draw=amberaccent, below=0.9cm of t2] (t4) {\textbf{\textcolor{amberaccent}{Task 04: Orchestrator}}\\ \texttt{AgentResolver}, \texttt{Orchestrator}, \texttt{RunMemory}, \texttt{MessageBus}, \texttt{EventStream}};
+    \node[box, draw=blueaccent, fill=blueaccent!8, right=of t4] (t5) {\textbf{\textcolor{blueaccent}{Task 05: Brainstorm}}\\ \texttt{BaseLLMAdapter}, 4 Brainstorm agents, \texttt{BrainstormService}};
+
+    \draw[arrow] (t1) -- (t2);
+    \draw[arrow] (t2) -- (t3);
+    \draw[arrow] (t2) -- (t4);
+    \draw[arrow] (t3) -- (t4);
+    \draw[arrow] (t4) -- (t5);
+\end{tikzpicture}
+\end{center}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lp{5.2cm}X@{}}
+\toprule
+\textbf{Task} & \textbf{Key Modules} & \textbf{What It Provides to Task 05} \\
+\midrule
+\textbf{01} & \filepath{backend/api/main.py}, \filepath{README.md} & Project layout, FastAPI \texttt{/health}, \filepath{.env.example}, and pytest setup. \\
+\textbf{02} & \filepath{backend/agents/base.py}, \filepath{backend/schemas/*} & \texttt{BaseAgent}, \texttt{AgentDefinition}, \texttt{AgentContext}, \texttt{AgentResult}, \texttt{ExecutionMetrics}, \texttt{RunState}, \texttt{ErrorResponse}, and 13 \texttt{TraceEvent} types. \\
+\textbf{03} & \filepath{backend/core/registry/*}, \filepath{backend/router/*} & \texttt{build\_mvp\_catalog()} with 4 Brainstorm agent definitions and 3 validated plans (\texttt{simple}, \texttt{standard}, \texttt{advanced}), plus \texttt{RuleRouter}. \\
+\textbf{04} & \filepath{backend/core/orchestrator/*}, \filepath{backend/core/memory/*}, \filepath{backend/core/message\_bus/*} & \texttt{AgentResolver} (binds catalog IDs to \texttt{BaseAgent} instances), \texttt{DependencyScheduler} (parallel + sequential DAG execution), \texttt{RunMemory}, \texttt{MessageBus}, and \texttt{EventStream}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{What Task 05 Does: End-to-End Brainstorm Architecture}
+
+Task 05 plugs concrete AI implementations into the Task 03/04 runtime without modifying any core contracts. Every call to \texttt{BrainstormService.run(prompt)} executes the following pipeline:
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.65cm and 0.8cm,
+    stepbox/.style={draw=navy, rounded corners=4pt, fill=white, minimum height=0.85cm, text width=2.45cm, align=center, font=\sffamily\footnotesize, inner sep=4pt},
+    adapterbox/.style={draw=tealaccent, rounded corners=4pt, fill=tealaccent!7, minimum height=0.85cm, text width=2.7cm, align=center, font=\sffamily\footnotesize, inner sep=4pt},
+    arrow/.style={-{Stealth[length=2.3mm]}, thick, color=navy}
+]
+    \node[stepbox, fill=slatebg] (prompt) {\textbf{1. User Prompt}\\French or English request};
+    \node[stepbox, right=of prompt] (router) {\textbf{2. RuleRouter}\\Selects Simple, Standard, or Advanced plan};
+    \node[stepbox, right=of router] (orch) {\textbf{3. Orchestrator}\\Schedules DAG steps \& isolates \texttt{RunMemory}};
+    \node[stepbox, fill=blueaccent!8, draw=blueaccent, right=of orch] (agents) {\textbf{4. Brainstorm Agents}\\Generator, Critic, Feasibility, Synthesizer};
+
+    \node[adapterbox, below=0.85cm of agents] (llm) {\textbf{5. BaseLLMAdapter}\\ \texttt{generate\_structured()}\\JSON + token metrics};
+    \node[adapterbox, left=of llm] (providers) {\textbf{6. Providers}\\ \texttt{MockLLMAdapter} (tests)\\ \texttt{OpenAICompatible} (Groq)};
+    \node[stepbox, fill=amberaccent!8, draw=amberaccent, left=of providers] (result) {\textbf{7. BrainstormRunResult}\\ \texttt{RunState}, \texttt{SynthesisOutput}, \texttt{TraceEvent[]}};
+
+    \draw[arrow] (prompt) -- (router);
+    \draw[arrow] (router) -- (orch);
+    \draw[arrow] (orch) -- (agents);
+    \draw[arrow] (agents) -- (llm);
+    \draw[arrow] (llm) -- (providers);
+    \draw[arrow] (orch) -- (result);
+\end{tikzpicture}
+\end{center}
+
+\subsection{The Three Routed Brainstorm Plans}
+
+All three plans defined in \filepath{backend/core/registry/catalog.py} are now executable end-to-end with real structured outputs:
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.65cm,
+    agent/.style={draw=blueaccent, rounded corners=3pt, fill=blueaccent!8, minimum width=2.1cm, minimum height=0.6cm, align=center, font=\sffamily\scriptsize},
+    arrow/.style={-{Stealth[length=2mm]}, semithick, color=navy}
+]
+    % Simple
+    \node[font=\sffamily\bfseries\footnotesize, color=navy] (ls) at (0, 0) {Simple (\texttt{brainstorm.simple.v1})};
+    \node[agent] (s1) at (0, -0.7) {Generator};
+    \node[agent] (s2) at (0, -1.7) {Synthesizer};
+    \draw[arrow] (s1) -- (s2);
+
+    % Standard
+    \node[font=\sffamily\bfseries\footnotesize, color=navy] (lm) at (5.3, 0) {Standard (\texttt{brainstorm.standard.v1})};
+    \node[agent] (m1) at (5.3, -0.7) {Generator};
+    \node[agent] (m2) at (5.3, -1.7) {Critic};
+    \node[agent] (m3) at (5.3, -2.7) {Synthesizer};
+    \draw[arrow] (m1) -- (m2);
+    \draw[arrow] (m2) -- (m3);
+
+    % Advanced
+    \node[font=\sffamily\bfseries\footnotesize, color=navy] (la) at (11.2, 0) {Advanced (\texttt{brainstorm.advanced.v1})};
+    \node[agent] (a1) at (11.2, -0.7) {Generator};
+    \node[agent] (a2) at (9.8, -1.7) {Critic};
+    \node[agent] (a3) at (12.6, -1.7) {Feasibility};
+    \node[agent] (a4) at (11.2, -2.7) {Synthesizer};
+    \draw[arrow] (a1) -- (a2);
+    \draw[arrow] (a1) -- (a3);
+    \draw[arrow] (a2) -- (a4);
+    \draw[arrow] (a3) -- (a4);
+\end{tikzpicture}
+\end{center}
+
+\section{Component Breakdown \& File Paths}
+
+\subsection{1. Unified LLM Adapter}
+\textbf{Files:} \filepath{backend/adapters/llm.py}, \filepath{backend/adapters/\_\_init\_\_.py}
+
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Shared Contracts:} \texttt{LLMMessage}, \texttt{LLMRequest}, \texttt{LLMUsage}, and \texttt{LLMResponse} normalize prompts, temperature, JSON mode, latency, and token counts across providers.
+    \item \textbf{\texttt{BaseLLMAdapter}:} Exposes \texttt{async def generate(request)} and \texttt{async def generate\_structured(request, schema)}, which strips optional markdown code fences and validates JSON against Pydantic V2 models.
+    \item \textbf{\texttt{MockLLMAdapter}:} Deterministic offline double used in tests and demos. Supports custom role responses, simulated errors, and built-in structured payloads for all four Brainstorm agents.
+    \item \textbf{\texttt{OpenAICompatibleLLMAdapter}:} Async \texttt{httpx} client supporting \textbf{Groq Cloud} and OpenAI-compatible APIs. Maps HTTP 429 to \texttt{RATE\_LIMIT\_ERROR} (\texttt{retryable=True}), 5xx/network to \texttt{LLM\_PROVIDER\_ERROR} (\texttt{retryable=True}), 4xx to \texttt{LLM\_PROVIDER\_ERROR} (\texttt{retryable=False}), and timeouts to \texttt{TIMEOUT\_ERROR} (\texttt{retryable=True}), without leaking API keys.
+    \item \textbf{\texttt{create\_llm\_adapter()}:} Factory reading \texttt{LLM\_PROVIDER} (\texttt{mock}, \texttt{groq}, \texttt{openai}), \texttt{LLM\_API\_KEY} (or \texttt{GROQ\_API\_KEY}), \texttt{LLM\_MODEL}, and \texttt{LLM\_BASE\_URL}.
+\end{itemize}
+
+\subsection{2. Structured Brainstorm Schemas}
+\textbf{File:} \filepath{backend/services/brainstorm/schemas.py}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Schema} & \textbf{Produced By} & \textbf{Key Fields} \\
+\midrule
+\texttt{GeneratorOutput} & \texttt{brainstorm.generator} & \texttt{topic}, \texttt{ideas} (\texttt{BrainstormIdea[]}), \texttt{assumptions} \\
+\texttt{CriticOutput} & \texttt{brainstorm.critic} & \texttt{critiques} (\texttt{IdeaCritique[]} with severity), \texttt{overall\_concerns} \\
+\texttt{FeasibilityOutput} & \texttt{brainstorm.feasibility} & \texttt{assessments} (\texttt{FeasibilityAssessment[]}), \texttt{key\_constraints} \\
+\texttt{SynthesisOutput} & \texttt{brainstorm.synthesizer} & \texttt{summary}, \texttt{recommended\_ideas} (ranked), \texttt{next\_steps}, \texttt{confidence\_notes} \\
+\texttt{BrainstormRunResult} & \texttt{BrainstormService.run()} & \texttt{run\_state} (\texttt{RunState}), \texttt{synthesis}, \texttt{trace} (\texttt{TraceEvent[]}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{3. Concrete Brainstorm Agents \& Service Facade}
+\textbf{Files:} \filepath{backend/services/brainstorm/agents.py}, \filepath{backend/services/brainstorm/service.py},\\ \filepath{backend/services/brainstorm/\_\_init\_\_.py}
+
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Four Stateless Agents:} \texttt{IdeaGeneratorAgent}, \texttt{CriticAgent}, \texttt{FeasibilityAnalystAgent}, and \texttt{SynthesizerAgent} inherit from \texttt{BaseAgent}, validate their \texttt{AgentDefinition} against \texttt{AgentRegistry}, read only from \texttt{AgentContext}, and emit \texttt{ExecutionMetrics} (model name, duration, token counts).
+    \item \textbf{Error Isolation:} \texttt{LLMAdapterError} and validation failures are converted into sanitized \texttt{AgentResult(status=FAILED, error=ErrorResponse(...))} objects matching the step and run IDs.
+    \item \textbf{\texttt{BrainstormService}:} Wires \texttt{build\_mvp\_catalog()}, \texttt{RuleRouter}, \texttt{AgentResolver}, and \texttt{Orchestrator}. Exposes \texttt{run(prompt, plan\_id=None, stream=None)} and \texttt{register\_brainstorm\_agents()} for Task 06 API integration and Task 11 benchmarking.
+\end{itemize}
+
+\section{Repository File Map, Testing \& Next Steps}
+
+\subsection{Files Added or Updated in Task 05}
+\begin{lstlisting}
+MASE/
+|-- .env.example                                  # Added LLM_PROVIDER=groq, LLM_MODEL, LLM_BASE_URL
+|-- README.md                                     # Updated status & folder descriptions
+|-- backend/
+|   |-- requirements.txt                          # Added httpx>=0.27.0
+|   |-- adapters/
+|   |   |-- __init__.py                           # Adapter exports
+|   |   |-- llm.py                                # BaseLLMAdapter, Mock, OpenAICompatible, Groq
+|   |-- services/brainstorm/
+|       |-- __init__.py                           # Service & agent exports
+|       |-- schemas.py                            # Structured Pydantic V2 I/O models
+|       |-- agents.py                             # 4 concrete BaseAgent implementations
+|       |-- service.py                            # BrainstormService & register_brainstorm_agents
+|-- docs/architecture/
+|   |-- brainstorm-service.md                     # Markdown architecture & usage guide
+|   |-- MASE_Brainstorm_Service_Guide.tex / .pdf  # This visual team guide
+|-- tests/
+    |-- fixtures/brainstorm_fixtures.py           # Representative FR/EN prompts & mock fixtures
+    |-- unit/test_llm_adapter.py                  # 10 adapter unit tests (incl. Groq & HTTP errors)
+    |-- unit/test_brainstorm_agents.py            # 4 agent & resolver unit tests
+    |-- integration/test_brainstorm_service.py    # 9 end-to-end service, parallel & retry tests
+\end{lstlisting}
+
+\subsection{Verification \& Groq Cloud Setup}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Automated Test Suite:} Running \texttt{python -m pytest -q} passes \textbf{197 tests in 1.01s} (174 pre-existing tests from Tasks 02--04 + 23 new Task 05 tests).
+    \item \textbf{Live Groq Cloud Setup:} Copy \filepath{.env.example} to a local \filepath{.env} file (gitignored) and set \texttt{LLM\_API\_KEY=gsk\_...} with \texttt{LLM\_PROVIDER=groq}.
+    \item \textbf{Team Integration:} Task 06 (FastAPI \& PostgreSQL) can call \texttt{register\_brainstorm\_agents()} or \texttt{BrainstormService.run(..., stream=stream)} to stream live WebSocket events and persist traces. Task 11 (Benchmarks) can pass explicit \texttt{plan\_id} values to compare Simple, Standard, and Advanced plans.
+\end{itemize}
+
+\end{document}
