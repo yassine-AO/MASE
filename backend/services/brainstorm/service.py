@@ -1,0 +1,102 @@
+"""High-level Brainstorm service wiring routing, orchestration, and concrete agents."""
+
+from backend.adapters.llm import BaseLLMAdapter, MockLLMAdapter
+from backend.core.message_bus import EventStream
+from backend.core.orchestrator import AgentResolver, ExecutionPolicy, Orchestrator
+from backend.core.registry import AgentRegistry, MvpCatalog, build_mvp_catalog
+from backend.router import RuleRouter
+from backend.schemas.enums import RunStatus, ServiceType
+from backend.schemas.run import RunState
+from backend.services.brainstorm.agents import (
+    CriticAgent,
+    FeasibilityAnalystAgent,
+    IdeaGeneratorAgent,
+    SynthesizerAgent,
+)
+from backend.services.brainstorm.schemas import BrainstormRunResult, SynthesisOutput
+
+
+def register_brainstorm_agents(
+    resolver: AgentResolver,
+    registry: AgentRegistry,
+    llm: BaseLLMAdapter,
+    *,
+    model: str | None = None,
+) -> None:
+    """Register all concrete Brainstorm agents with an AgentResolver."""
+    for agent_cls in (
+        IdeaGeneratorAgent,
+        CriticAgent,
+        FeasibilityAnalystAgent,
+        SynthesizerAgent,
+    ):
+        resolver.register(agent_cls(registry, llm, model=model))
+
+
+class BrainstormService:
+    """Coordinate routing, multi-agent execution, and trace capture for Brainstorm runs."""
+
+    def __init__(
+        self,
+        llm: BaseLLMAdapter | None = None,
+        *,
+        catalog: MvpCatalog | None = None,
+        policy: ExecutionPolicy | None = None,
+        model: str | None = None,
+    ) -> None:
+        self._llm = llm if llm is not None else MockLLMAdapter()
+        self._catalog = catalog if catalog is not None else build_mvp_catalog()
+        self._router = RuleRouter(self._catalog.plan_registry)
+        self._resolver = AgentResolver(self._catalog.agent_registry)
+        register_brainstorm_agents(
+            self._resolver,
+            self._catalog.agent_registry,
+            self._llm,
+            model=model,
+        )
+        self._orchestrator = Orchestrator(self._resolver, policy=policy)
+
+    @property
+    def catalog(self) -> MvpCatalog:
+        """Return the validated agent and plan catalogue used by this service."""
+        return self._catalog
+
+    @property
+    def router(self) -> RuleRouter:
+        """Return the deterministic RuleRouter used when no plan_id is forced."""
+        return self._router
+
+    async def run(
+        self,
+        prompt: str,
+        *,
+        plan_id: str | None = None,
+        stream: EventStream | None = None,
+    ) -> BrainstormRunResult:
+        """Execute a Brainstorm request and return the final state, synthesis, and trace."""
+        if plan_id is not None:
+            plan = self._catalog.plan_registry.get(plan_id)
+            if plan.service != ServiceType.BRAINSTORM:
+                raise ValueError(f"Plan '{plan_id}' does not belong to brainstorm service.")
+        else:
+            plan = self._router.route(ServiceType.BRAINSTORM, prompt)
+
+        initial_state = RunState(
+            service=ServiceType.BRAINSTORM,
+            user_input=prompt,
+            plan_id=plan.plan_id,
+        )
+        run_stream = stream if stream is not None else EventStream(initial_state.run_id)
+        final_state = await self._orchestrator.execute(
+            initial_state, plan, stream=run_stream
+        )
+
+        synthesis: SynthesisOutput | None = None
+        if final_state.status == RunStatus.COMPLETED and final_state.final_result is not None:
+            synthesis = SynthesisOutput.model_validate(final_state.final_result)
+
+        return BrainstormRunResult(
+            run_state=final_state,
+            synthesis=synthesis,
+            trace=run_stream.history(),
+        )
