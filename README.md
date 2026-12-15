@@ -1,8 +1,8 @@
 # MASE V2 — Multi-Agent Simulation Engine
 
-> **Status: Phase 1 — Core Contracts Implemented (`task-02-core-contracts`)**
+> **Task 04 — Async orchestration and typed messaging**
 >
-> The shared Pydantic V2 contracts and `BaseAgent` interface are implemented and tested. Runtime components (orchestrator, router, message bus, shared memory, database, and services) are not yet implemented.
+> The rule router and in-memory engine run all three Brainstorm plans with simulated agents. See the [runtime guide](docs/architecture/orchestration-and-message-bus.md) for an offline example and integration notes.
 
 ---
 
@@ -34,7 +34,7 @@ The main academic objective of MASE V2 is to design, implement, and empirically 
 
 ---
 
-## B. How MASE Works
+## B. Target Workflow
 
 A typical request flows through MASE V2 as follows:
 
@@ -57,7 +57,7 @@ A typical request flows through MASE V2 as follows:
 
 ---
 
-## C. Core Components
+## C. Target Architecture
 
 - **Learned Router:** Selects an appropriate agent configuration for an incoming request based on learned trade-offs between quality, cost, and latency.
 - **Orchestrator:** Coordinates the execution lifecycle of the selected agents, enforcing dependencies and execution order.
@@ -165,21 +165,21 @@ MASE/
 ### Folder Descriptions
 
 #### `backend/`
-- `backend/api/` — Will contain FastAPI routes, WebSocket endpoints, and request/response handling.
-- `backend/core/` — Will house the core MASE orchestration engine independent of specific services.
-- `backend/core/orchestrator/` — Will contain execution logic responsible for scheduling agents, respecting dependencies, and coordinating workflows.
-- `backend/core/registry/` — Will manage agent definitions, capabilities, and valid agent configuration schemas.
-- `backend/core/message_bus/` — Will implement structured, traceable inter-agent messaging.
-- `backend/core/memory/` — Will manage shared working memory and intermediate state across agent steps.
-- `backend/agents/` — Will contain reusable agent abstractions and specialized agent implementations.
+- `backend/api/` — Exposes the FastAPI health check.
+- `backend/core/` — Coordinates service-independent execution.
+- `backend/core/orchestrator/` — Resolves agents, schedules steps and enforces execution policy.
+- `backend/core/registry/` — Validates agent metadata and plans.
+- `backend/core/message_bus/` — Delivers typed messages and streams ordered events.
+- `backend/core/memory/` — Isolates per-run state and builds agent contexts.
+- `backend/agents/` — Defines BaseAgent for service implementations.
 - `backend/services/` — Will contain the high-level service workflows built on top of the core engine.
 - `backend/services/brainstorm/` — Will implement the Brainstorm Engine workflow (idea generation, critique, and refinement).
 - `backend/services/research/` — Will implement the Research Engine workflow (information retrieval, source analysis, and fact verification).
 - `backend/services/document_analyzer/` — Will implement the Document Analyzer workflow (PDF ingestion, claim verification, and page-referenced summaries).
 - `backend/adapters/` — Will provide clean adapter interfaces to external APIs and tools (e.g., LLM providers, search, PDF parsing).
-- `backend/router/` — Will contain the runtime router interface that loads trained routing models and selects agent configurations.
+- `backend/router/` — Selects a Brainstorm plan using deterministic rules.
 - `backend/database/` — Will contain database models, connection setup, migrations, and trace storage persistence.
-- `backend/schemas/` — Will define shared Pydantic data contracts for requests, responses, messages, and trace events.
+- `backend/schemas/` — Defines the shared Pydantic contracts.
 
 #### `frontend/`
 - `frontend/components/` — Will contain reusable React UI components (chat panels, trace viewers, agent graphs, file uploaders).
@@ -194,8 +194,8 @@ MASE/
 - `ml/models/` — Will hold model loading/export utilities and local trained model artifacts (ignored by Git when large).
 
 #### `tests/`
-- `tests/unit/` — Will contain isolated unit tests for core components, agents, adapters, and router utilities.
-- `tests/integration/` — Will contain integration tests verifying interactions across the orchestrator, message bus, database, and APIs.
+- `tests/unit/` — Contains isolated unit tests for core components, agents, adapters, and router utilities.
+- `tests/integration/` — Exercises the router, orchestrator, bus and memory with offline mock agents.
 - `tests/e2e/` — Will contain end-to-end tests simulating full user requests across the system.
 
 #### `docs/`
@@ -210,7 +210,7 @@ MASE/
 
 ## F. Planned Technical Stack
 
-> **Note:** The technologies below are **planned** for the project and have **not** been installed or configured yet.
+> **Note:** This table includes future components. See section I for implemented capabilities.
 
 | Layer | Planned Technologies |
 | :--- | :--- |
@@ -237,7 +237,7 @@ The project is developed by a team of three engineering students with provisiona
 
 ## H. Development Phases
 
-1. **Project Initialization** *(Current)* — Establish repository structure, conventions, `.gitignore`, and foundational documentation.
+1. **Project Initialization** — Establish repository structure, conventions, `.gitignore`, and foundational documentation.
 2. **Conception & Architecture** — Finalize system diagrams, data schemas, agent contracts, and database design.
 3. **Core Engine Implementation** — Build the orchestrator, agent registry, message bus, shared memory, and FastAPI/WebSocket API.
 4. **Agent Services Development** — Implement Brainstorm, Research, and Document Analyzer services along with required adapters.
@@ -249,10 +249,13 @@ The project is developed by a team of three engineering students with provisiona
 
 ## I. Current Project Status
 
-**Status: Phase 0 — Project Initialization**
+The Python engine runs locally with injected agents. It supports concurrent execution, per-run context, typed messaging, timeouts and retries. Production agents, a run API, database persistence and learned routing remain future work.
 
-- The repository currently contains only the planned structure and documentation.
-- No functional MASE components have been implemented yet.
+After installing the backend dependencies, run the offline scenarios from the repository root.
+
+```bash
+python -m pytest -q tests/integration
+```
 
 ---
 
@@ -328,7 +331,7 @@ cd frontend
 npm run build
 ```
 
-### 4. Running Contract Tests (Pytest)
+### 4. Running the Test Suite (Pytest)
 
 From the repository root:
 
