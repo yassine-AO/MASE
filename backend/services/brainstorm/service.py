@@ -85,6 +85,7 @@ class BrainstormService:
             service=ServiceType.BRAINSTORM,
             user_input=prompt,
             plan_id=plan.plan_id,
+            **({"run_id": stream.run_id} if stream is not None else {}),
         )
         run_stream = stream if stream is not None else EventStream(initial_state.run_id)
         final_state = await self._orchestrator.execute(

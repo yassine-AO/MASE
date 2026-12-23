@@ -94,3 +94,6 @@ ml/datasets/*.csv
 ml/datasets/*.jsonl
 wandb/
 mlruns/
+
+# Local Task 06 review evidence
+/_task06_delivery/
