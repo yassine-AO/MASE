@@ -1,8 +1,8 @@
 # MASE V2 — Multi-Agent Simulation Engine
 
-> **Task 05 — Brainstorm service and unified LLM adapter**
+> **Task 06 — FastAPI and PostgreSQL trace storage**
 >
-> The Brainstorm service runs all three Brainstorm plans (`simple`, `standard`, `advanced`) with concrete `BaseAgent` implementations and a unified `BaseLLMAdapter`. See the [Brainstorm guide](docs/architecture/brainstorm-service.md) and [runtime guide](docs/architecture/orchestration-and-message-bus.md) for offline examples and integration notes.
+> FastAPI accepts Brainstorm runs, streams typed events, and stores execution traces in PostgreSQL. See the [API and trace storage guide](docs/architecture/fastapi-and-trace-storage.md), the [Brainstorm guide](docs/architecture/brainstorm-service.md), and the [runtime guide](docs/architecture/orchestration-and-message-bus.md).
 
 ---
 
@@ -165,7 +165,7 @@ MASE/
 ### Folder Descriptions
 
 #### `backend/`
-- `backend/api/` — Exposes the FastAPI health check.
+- `backend/api/` — Exposes health, runs, history, traces, uploads, and event streaming.
 - `backend/core/` — Coordinates service-independent execution.
 - `backend/core/orchestrator/` — Resolves agents, schedules steps and enforces execution policy.
 - `backend/core/registry/` — Validates agent metadata and plans.
@@ -249,7 +249,7 @@ The project is developed by a team of three engineering students with provisiona
 
 ## I. Current Project Status
 
-The Python engine runs locally with injected agents. It supports concurrent execution, per-run context, typed messaging, timeouts and retries. Production agents, a run API, database persistence and learned routing remain future work.
+The Brainstorm engine supports the Simple, Standard, and Advanced plans. The API accepts concurrent runs and makes the PostgreSQL journal available through REST and WebSocket. Research, Document Analyzer execution, and learned routing are future work.
 
 After installing the backend dependencies, run the offline scenarios from the repository root.
 
@@ -264,6 +264,7 @@ python -m pytest -q tests/integration
 ### Prerequisites
 
 - **Python** 3.11+
+- **Docker** with Compose for PostgreSQL
 - **Node.js** 18+ and **npm**
 
 ### 1. Environment Configuration
@@ -294,10 +295,12 @@ source .venv/bin/activate
 pip install -r backend/requirements.txt
 ```
 
-Start the backend server from the repository root:
+From the repository root, start PostgreSQL, apply the migration, and run the API:
 
 ```bash
-uvicorn backend.api.main:app --reload --host 0.0.0.0 --port 8000
+docker compose up -d --wait postgres
+python -m alembic upgrade head
+uvicorn backend.api.main:app --host 127.0.0.1 --port 8000
 ```
 
 Verify the health endpoint:
@@ -336,5 +339,7 @@ npm run build
 From the repository root:
 
 ```bash
-python -m pytest -v
+python -m pytest -v tests
 ```
+
+Set `MASE_TEST_DATABASE_URL` to a dedicated PostgreSQL database ending in `_test` to include the PostgreSQL integration tests. See the [PowerShell setup and end-to-end demo](docs/architecture/fastapi-and-trace-storage.md#validation-sur-un-postgresql-isolé).

@@ -1,10 +1,12 @@
 """Integration tests for BrainstormService with MockLLMAdapter and Orchestrator."""
 
 import asyncio
+from uuid import uuid4
 
 import pytest
 
 from backend.adapters import LLMAdapterError, MockLLMAdapter
+from backend.core.message_bus import EventStream
 from backend.core.orchestrator import ExecutionPolicy
 from backend.core.registry import (
     BRAINSTORM_ADVANCED_PLAN_ID,
@@ -22,6 +24,25 @@ from tests.fixtures.brainstorm_fixtures import (
 
 def _run(coro):
     return asyncio.run(asyncio.wait_for(coro, timeout=5))
+
+
+def test_external_stream_preserves_run_id_and_rejects_reuse():
+    async def exercise():
+        service = BrainstormService(llm=MockLLMAdapter())
+        alpha, beta = EventStream(uuid4()), EventStream(uuid4())
+        results = await asyncio.gather(
+            service.run("Topic ALPHA", stream=alpha),
+            service.run("Topic BETA", stream=beta),
+        )
+        for result, stream in zip(results, (alpha, beta), strict=True):
+            assert result.run_state.run_id == stream.run_id
+            assert result.run_state.status == RunStatus.COMPLETED
+            assert tuple(result.trace) == stream.history()
+            assert {event.run_id for event in result.trace} == {stream.run_id}
+        with pytest.raises(ValueError, match="Expected an empty event stream"):
+            await service.run("Reuse", stream=alpha)
+
+    _run(exercise())
 
 
 @pytest.mark.parametrize("case", REPRESENTATIVE_BRAINSTORM_PROMPTS, ids=lambda c: c.name)
