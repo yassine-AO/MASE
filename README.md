@@ -1,8 +1,8 @@
 # MASE V2 — Multi-Agent Simulation Engine
 
-> **Task 06 — FastAPI and PostgreSQL trace storage**
+> **Task 07 — Brainstorm workspace and replay**
 >
-> FastAPI accepts Brainstorm runs, streams typed events, and stores execution traces in PostgreSQL. See the [API and trace storage guide](docs/architecture/fastapi-and-trace-storage.md), the [Brainstorm guide](docs/architecture/brainstorm-service.md), and the [runtime guide](docs/architecture/orchestration-and-message-bus.md).
+> React displays live agent activity, structured results and historical playback. FastAPI accepts Brainstorm runs, streams typed events, and stores execution traces in PostgreSQL. See the [API and trace storage guide](docs/architecture/fastapi-and-trace-storage.md), the [Brainstorm guide](docs/architecture/brainstorm-service.md), and the [runtime guide](docs/architecture/orchestration-and-message-bus.md).
 
 ---
 
@@ -138,7 +138,11 @@ MASE/
 │   ├── components/
 │   ├── pages/
 │   ├── services/
-│   └── hooks/
+│   ├── hooks/
+│   ├── src/
+│   ├── public/
+│   ├── types/
+│   └── tests/
 │
 ├── ml/
 │   ├── datasets/
@@ -182,10 +186,13 @@ MASE/
 - `backend/schemas/` — Defines the shared Pydantic contracts.
 
 #### `frontend/`
-- `frontend/components/` — Will contain reusable React UI components (chat panels, trace viewers, agent graphs, file uploaders).
-- `frontend/pages/` — Will contain top-level application views (workspace, simulation replay, evaluation dashboard).
-- `frontend/services/` — Will contain API and WebSocket client modules for communicating with the FastAPI backend.
-- `frontend/hooks/` — Will contain custom React hooks for state management, streaming updates, and API queries.
+- `frontend/components/` — Structured recommendations, agent activity and replay timeline.
+- `frontend/pages/` — Workspace, historical runs and simulation detail.
+- `frontend/services/` — REST and WebSocket client for FastAPI.
+- `frontend/hooks/` — Run loading, stream resumption, history and local playback.
+- `frontend/types/` — REST, WebSocket and Brainstorm contracts.
+- `frontend/src/` and `frontend/public/` — App shell, hash routes, shared styles and static assets.
+- `frontend/tests/` — Playwright browser scenarios.
 
 #### `ml/`
 - `ml/datasets/` — Will store dataset preparation scripts and structured benchmark/trace datasets used for router training.
@@ -265,7 +272,7 @@ python -m pytest -q tests/integration
 
 - **Python** 3.11+
 - **Docker** with Compose for PostgreSQL
-- **Node.js** 18+ and **npm**
+- **Node.js** 20+ (tested with 22) and **npm**
 
 ### 1. Environment Configuration
 
@@ -317,22 +324,47 @@ Expected response:
 
 ### 3. Frontend Setup (React + TypeScript + Vite)
 
-Install frontend dependencies and start the development server:
+In a second terminal, start from the repository root.
 
 ```bash
 cd frontend
-npm install
-npm run dev
+npm ci
+npm run dev -- --strictPort
 ```
 
-Open `http://localhost:5173` in your browser to view the **MASE V2** starter UI and verify the backend connection status.
+Open `http://localhost:5173`. Use the exact origin in the backend's `FRONTEND_URL` for HTTP and WebSocket access. The connection indicator checks `/health`. Runs and uploads also require a migrated PostgreSQL database.
 
-To create a production build:
+Vite reads client settings from `frontend/.env.local`. For custom settings, copy [frontend/.env.example](frontend/.env.example) there and restart Vite. The defaults are `VITE_API_BASE_URL=http://localhost:8000` and `VITE_MAX_UPLOAD_BYTES=10485760`. Keep the latter aligned with the server's `MASE_MAX_UPLOAD_BYTES`. Never put secrets in client settings.
+
+1. In **Atelier**, enter a request of up to 12,000 characters or choose an example. Select **Lancer la simulation** and follow agent activity. With `LLM_PROVIDER=mock`, results are deterministic and runs may finish almost instantly.
+2. Inspect ranked ideas, risks, feasibility and action plans. **Références internes** shows matching agent contributions. Brainstorm supplies no external citations.
+3. Use **Historique** to filter by status and reopen a run. **Rejouer** reconstructs agent states from the saved events. Select an event to inspect its data. Playback uses one event per second at 1× and preserves the original timestamps.
+4. **Importer un PDF** stores a separate PDF. The latest receipt stays in the current tab's session storage. Only the text prompt is sent to Brainstorm. Document analysis belongs to Task 08.
+
+#### Frontend verification
+
+Run the following commands from `frontend/`. Playwright starts Vite on port 5173. If Vite is already running for this project, set `MASE_REUSE_VITE=1` for the test commands.
 
 ```bash
-cd frontend
 npm run build
+npx playwright install chromium
+npm test
 ```
+
+The build type-checks the app and tests, then bundles the app. The default browser suite uses simulated HTTP and WebSocket traffic and skips the database scenario. Set `CHROME_CHANNEL=chrome` to use installed Google Chrome instead of downloading Chromium.
+
+To include the integration scenario, start FastAPI with `LLM_PROVIDER=mock` and a dedicated development database. This test creates one PDF upload and one simulation. Run one of the following commands.
+
+```bash
+MASE_E2E=1 npm test -- --workers=2
+```
+
+```powershell
+$env:MASE_E2E = "1"
+npm test -- --workers=2
+```
+
+Playwright writes screenshots to `frontend/test-results/` and replaces them on the next run. See the [Task 07 verification report](docs/task07/README.md) for evidence and review steps.
 
 ### 4. Running the Test Suite (Pytest)
 

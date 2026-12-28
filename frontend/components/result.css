@@ -1,0 +1,145 @@
+.result {
+  font-size: 15px;
+  container-type: inline-size;
+}
+.result p,
+.result li,
+.result dd {
+  white-space: pre-wrap;
+}
+.result .overview {
+  font-size: 16px;
+  color: #d4e1f3;
+}
+.result h2 svg,
+.result h4 svg,
+.result .rank {
+  color: var(--accent);
+}
+.result .idea {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 12px 0;
+  background: #101b2c;
+}
+.result .idea[open] {
+  border-color: #365268;
+}
+.result .idea > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  font: 600 17px/1.4 var(--heading);
+  color: var(--text);
+}
+.result .idea > summary::-webkit-details-marker {
+  display: none;
+}
+.result .idea > summary:hover {
+  color: var(--accent);
+}
+.result .idea > summary svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+.result .idea[open] > summary svg {
+  transform: rotate(180deg);
+}
+.result .rank {
+  align-self: flex-start;
+  background: #143347;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font: 600 14px var(--heading);
+}
+.result .idea-body {
+  padding: 0 18px 16px;
+}
+.result h4 {
+  margin: 18px 0 6px;
+  font: 600 15px var(--heading);
+}
+.result .assessment {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  border-block: 1px solid var(--line);
+}
+.result .risks,
+.result .risks svg {
+  color: #ffbc98;
+}
+.result .feasibility,
+.result .feasibility svg {
+  color: #79e4c5;
+}
+.result ul,
+.result ol {
+  padding-left: 20px;
+  color: #bccbe0;
+  margin: 8px 0 16px;
+}
+.result li + li {
+  margin-top: 5px;
+}
+.result .references {
+  border-top: 1px solid var(--line);
+}
+.result .references details {
+  border: 0;
+  padding: 4px 0;
+}
+.result dl {
+  margin: 10px 0;
+  background: #0b1423;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 14px;
+}
+.result dt {
+  color: var(--accent);
+  font-weight: 600;
+}
+.result dd {
+  color: #c7d3e6;
+  margin: 2px 0 0;
+}
+.result dl div + div {
+  margin-top: 10px;
+}
+.result aside {
+  margin-top: 24px;
+  padding: 14px 18px;
+  border-left: 2px solid #ad9aff;
+  background: #1a2038;
+  border-radius: 0 10px 10px 0;
+}
+.result aside h3 {
+  color: #c7bbff;
+  margin: 0 0 6px;
+}
+.result aside p {
+  margin: 0;
+  color: #c7d3e6;
+}
+.result .sources,
+.result .ref-empty {
+  display: block;
+  margin-top: 16px;
+}
+@container (max-width:470px) {
+  .result .assessment {
+    display: block;
+  }
+  .result .idea > summary {
+    padding: 14px;
+    gap: 8px;
+    font-size: 16px;
+  }
+  .result .idea-body {
+    padding: 0 14px 14px;
+  }
+}

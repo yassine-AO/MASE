@@ -1,0 +1,70 @@
+import { useRef, useState } from "react";
+import { ArrowUpRight, Lightbulb, ScanSearch, Layers } from "lucide-react";
+import PromptForm from "../components/PromptForm";
+import type { RunLinks } from "../types/run";
+import Wave from "../components/Wave";
+const examples = [
+  [
+    Lightbulb,
+    "Générer des idées",
+    "Propose trois idées d’applications pour faciliter la vie des étudiants sur le campus.",
+  ],
+  [
+    ScanSearch,
+    "Évaluer un projet",
+    "Analyse les risques et la faisabilité d’un service de livraison à vélo en centre-ville.",
+  ],
+  [
+    Layers,
+    "Comparer des pistes",
+    "Compare trois stratégies pour réduire le gaspillage alimentaire dans une université et propose un plan d’action.",
+  ],
+] as const;
+export default function Workspace({
+  submit,
+}: {
+  submit: (data: RunLinks) => void;
+}) {
+  const [prompt, setPrompt] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  return (
+    <>
+      <section className="hero">
+        <Wave />
+        <b className="label">Brainstorm</b>
+        <h1>
+          Quelle idée <span>explorer ?</span>
+        </h1>
+        <p>
+          Décrivez votre défi et laissez les agents explorer les possibilités.
+        </p>
+      </section>
+      <PromptForm
+        input={input}
+        prompt={prompt}
+        onChange={setPrompt}
+        submit={submit}
+      />
+      <h2 className="examplesTitle">Exemples de demandes</h2>
+      <div className="grid">
+        {examples.map(([Icon, title, text]) => (
+          <button
+            className="card example"
+            key={title}
+            onClick={() => {
+              setPrompt(text);
+              input.current?.focus();
+            }}
+          >
+            <span className="row">
+              <Icon />
+              <strong>{title}</strong>
+              <ArrowUpRight />
+            </span>
+            <span>{text}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,122 @@
+.history .history-tools,
+.history .pagination {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.history .history-tools {
+  margin: 30px 0 16px;
+}
+.history select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: #101b2c;
+  border: 1px solid #303d52;
+  border-radius: 11px;
+  padding: 12px;
+  cursor: pointer;
+}
+.history .history-list {
+  padding: 0;
+  overflow: hidden;
+}
+.history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.12fr) 0.6fr 0.72fr 18px;
+  gap: 12px;
+  align-items: center;
+  padding: 17px 22px;
+}
+.history a {
+  border-top: 1px solid var(--line);
+}
+.history a:hover,
+.history a:focus-visible {
+  background: #152339;
+  outline-offset: -3px;
+}
+.history .columns {
+  color: var(--muted);
+  font: 600 12px var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: #121e2f;
+}
+.identity code {
+  display: block;
+  margin-top: 3px;
+}
+.identity strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.history time,
+.history .elapsed {
+  font-variant-numeric: tabular-nums;
+  color: #bfcee2;
+  font-size: 13px;
+}
+.history .badge {
+  justify-self: start;
+}
+.history .pending {
+  background: #3a3021;
+  color: #ffce87;
+}
+.history .cancelled {
+  background: #283043;
+  color: #c1cadd;
+}
+.history a svg,
+.history .empty svg {
+  color: var(--accent);
+}
+.history .empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 48px 14px;
+  text-align: center;
+}
+.history .empty p {
+  margin: 0;
+}
+.history .empty svg {
+  width: 30px;
+  height: 30px;
+}
+@media (max-width: 800px) {
+  .history .columns,
+  .history a svg {
+    display: none;
+  }
+  .history-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 15px;
+  }
+  .history .badge {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .history .elapsed {
+    text-align: right;
+  }
+  .history button,
+  .history select {
+    font-size: 13px;
+    padding: 10px;
+    gap: 5px;
+  }
+  .history a:first-of-type {
+    border-top: none;
+  }
+}
+@media (max-width: 400px) {
+  .history button svg {
+    display: none;
+  }
+  .history time {
+    font-size: 12px;
+  }
+}
