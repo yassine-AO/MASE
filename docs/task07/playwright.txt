@@ -1,0 +1,31 @@
+> mase-v2-frontend@0.1.0 test
+> playwright test --workers=2 --reporter=list
+
+
+Running 20 tests using 2 workers
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/live.spec.ts:44:1 › une séquence manquante est récupérée et les essais ne doublent pas la progression (5.2s)
+  ✓   2 tests/history.spec.ts:44:1 › retour à la page filtrée après consultation et rechargement (5.2s)
+  ✓   4 tests/history.spec.ts:72:1 › les cinq statuts et la durée restent lisibles sur mobile (2.4s)
+  ✓   5 tests/prompt.spec.ts:8:1 › la limite compte les caractères Unicode sans tronquer le prompt (1.4s)
+  ✓   3 tests/live.spec.ts:85:1 › une simulation rouverte reprend au dernier événement puis utilise REST si le curseur est refusé (5.5s)
+  ✓   6 tests/prompt.spec.ts:25:1 › les PDF invalides sont refusés localement sans perdre le prompt (1.7s)
+  ✓   8 tests/prompt.spec.ts:64:1 › le même PDF peut être réessayé et son reçu survit au rechargement (3.1s)
+  ✓   9 tests/rest.spec.ts:9:1 › un historique invalide reste récupérable après actualisation (1.8s)
+  ✓   7 tests/replay.spec.ts:48:1 › le rejeu local reconstruit les étapes, les messages et les résultats sans relancer la simulation (6.2s)
+  ✓  10 tests/rest.spec.ts:28:1 › un envoi interrompu conserve le texte sans renvoyer le POST (2.0s)
+  ✓  11 tests/replay.spec.ts:116:1 › une trace vide ne propose pas de lecture (2.0s)
+  ✓  12 tests/rest.spec.ts:44:1 › les erreurs de validation PDF sont traduites (1.9s)
+  ✓  13 tests/replay.spec.ts:123:1 › une trace discontinue est signalée avant le rejeu (1.7s)
+  ✓  14 tests/rest.spec.ts:67:1 › une trace absente affiche le statut même sans JSON (1.5s)
+  ✓  16 tests/workspace.spec.ts:14:1 › validation, PDF séparé et erreur API sur mobile (1.7s)
+  ✓  15 tests/result.spec.ts:72:1 › classement, actions et références propres à chaque idée (2.6s)
+  ✓  18 tests/result.spec.ts:117:1 › sans notes ni références, seules les informations disponibles apparaissent (2.0s)
+  ✓  17 tests/workspace.spec.ts:44:1 › suivi, reconnexion, dédoublonnage et échec terminal (3.1s)
+Run d9aeee3d-4ff8-4d30-9a16-6658c3cf7667 · 12 événements WebSocket identiques à la trace · 2 messages
+  ✓  19 tests/workspace.spec.ts:90:1 › simulation réelle, historique et rejeu (3.9s)
+  ✓  20 tests/workspace.spec.ts:183:1 › navigation entre atelier, historique et simulation sur mobile et ordinateur (2.0s)
+
+  20 passed (36.2s)

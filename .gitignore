@@ -97,3 +97,7 @@ mlruns/
 
 # Local Task 06 review evidence
 /_task06_delivery/
+
+# Local Playwright output
+/frontend/test-results/
+/frontend/playwright-report/

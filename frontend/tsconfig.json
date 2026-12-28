@@ -16,5 +16,14 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "components",
+    "hooks",
+    "pages",
+    "services",
+    "types",
+    "tests",
+    "playwright.config.ts"
+  ]
 }
