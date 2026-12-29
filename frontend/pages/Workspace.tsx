@@ -39,7 +39,7 @@ export default function Workspace({
         </> : <>
           <b className="label">Brainstorm</b>
           <h1>Quelle idée <span>explorer ?</span></h1>
-          <p>Décrivez votre défi et laissez les agents explorer les possibilités.</p>
+          <p>Un agent répond directement. Pour une analyse approfondie, quatre agents collaborent.</p>
         </>}
       </section>
       <PromptForm

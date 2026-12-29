@@ -53,7 +53,7 @@ def create_app(
                     service = (
                         brainstorm
                         if brainstorm is not None
-                        else BrainstormService(llm=create_llm_adapter(), pricing=pricing)
+                        else BrainstormService(llm=create_llm_adapter(), pricing=pricing, hybrid=True)
                     )
                     index = DocumentIndex(repo.sessions, settings.upload_dir.resolve())
                     research_service = research if research is not None else ResearchService(service.llm)

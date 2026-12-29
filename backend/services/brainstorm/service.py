@@ -5,10 +5,14 @@ from backend.core.message_bus import EventStream
 from backend.core.orchestrator import AgentResolver, ExecutionPolicy, Orchestrator, PricingCatalog
 from backend.core.registry import AgentRegistry, MvpCatalog, build_mvp_catalog
 from backend.router import RuleRouter
+from backend.router.hybrid import DIRECT_PLAN, HybridRouter
+from backend.schemas.agent import AgentDefinition
+from backend.schemas.plan import ExecutionPlan, ExecutionStep
 from backend.schemas.enums import RunStatus, ServiceType
 from backend.schemas.run import RunState
 from backend.services.brainstorm.agents import (
     CriticAgent,
+    DirectAgent,
     FeasibilityAnalystAgent,
     IdeaGeneratorAgent,
     SynthesizerAgent,
@@ -41,6 +45,7 @@ class BrainstormService:
         llm: BaseLLMAdapter | None = None,
         *,
         catalog: MvpCatalog | None = None,
+        hybrid: bool = False,
         policy: ExecutionPolicy | None = None,
         pricing: PricingCatalog | None = None,
         model: str | None = None,
@@ -55,6 +60,21 @@ class BrainstormService:
             self._llm,
             model=model,
         )
+        self._hybrid = None
+        if hybrid:
+            registry, plans = self._catalog
+            if not registry.contains(DirectAgent.catalog_id):
+                registry.register(AgentDefinition(
+                    agent_id=DirectAgent.catalog_id, name="Direct answer", service=ServiceType.BRAINSTORM,
+                    description="Answer the request directly.", capabilities=["direct_answer"], required_tools=["llm"],
+                ))
+            if not plans.contains(DIRECT_PLAN):
+                plans.register(ExecutionPlan(
+                    plan_id=DIRECT_PLAN, service=ServiceType.BRAINSTORM,
+                    steps=[ExecutionStep(step_id="answer", agent_id=DirectAgent.catalog_id)], final_step_id="answer",
+                ))
+            self._resolver.register(DirectAgent(registry, self._llm, model=model))
+            self._hybrid = HybridRouter(plans, self._llm, model)
         self._policy = policy if policy is not None else ExecutionPolicy()
         self._pricing = pricing
         self._orchestrator = Orchestrator(
@@ -80,7 +100,7 @@ class BrainstormService:
 
     @property
     def router(self) -> RuleRouter:
-        """Return the deterministic RuleRouter used when no plan_id is forced."""
+        """Return the baseline RuleRouter for explicit policy comparisons."""
         return self._router
 
     async def run(
@@ -108,7 +128,8 @@ class BrainstormService:
         )
         run_stream = stream if stream is not None else EventStream(initial_state.run_id)
         final_state = await self._orchestrator.execute(
-            initial_state, plan, stream=run_stream, policy=policy, pricing=pricing
+            initial_state, plan, stream=run_stream, policy=policy, pricing=pricing,
+            select_plan=self._hybrid.select if self._hybrid and plan_id is None else None,
         )
 
         synthesis: SynthesisOutput | None = None

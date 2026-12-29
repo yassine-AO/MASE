@@ -270,7 +270,9 @@ def _default_mock_brainstorm_payload(role: str, user_prompt: str) -> dict[str, A
             ],
             "key_constraints": ["Budget and timeline favor phased delivery."],
         }
-    if role == "brainstorm.synthesizer":
+    if role == "brainstorm.router":
+        return {"level": "standard"}
+    if role in {"brainstorm.synthesizer", "brainstorm.direct"}:
         return {
             "summary": f"Structured synthesis for: {topic}. Prioritize a phased pilot before scaling.",
             "recommended_ideas": [

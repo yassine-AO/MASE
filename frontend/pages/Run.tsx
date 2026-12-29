@@ -1,5 +1,6 @@
 import type { RunLinks } from "../types/run";
 import { useRun } from "../hooks/useRun";
+import RoutingCard from "../components/RoutingCard";
 import Timeline from "../components/Timeline";
 import DocumentResult from "../components/DocumentResult";
 import ResearchResult from "../components/ResearchResult";
@@ -11,9 +12,8 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
   const prompt =
     detail?.user_input ??
     events.find((e) => e.event_type === "run.created")?.payload.user_input;
-  const plan =
-    detail?.plan_id ??
-    events.find((e) => e.event_type === "plan.selected")?.payload.plan_id;
+  const selection = events.find((e) => e.event_type === "plan.selected")?.payload;
+  const plan = detail?.plan_id ?? selection?.plan_id;
   const finished = !!detail && !["running", "pending"].includes(detail.status);
   return (
     <>
@@ -27,6 +27,7 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
           " · " + Math.round(detail.duration_ms) + " ms"}
       </p>
       {prompt && <p className="prompt">{prompt}</p>}
+      {selection?.routing && <RoutingCard decision={selection.routing} />}
       {error && (
         <div role="alert">
           {error} <button onClick={reload}>Réessayer</button>

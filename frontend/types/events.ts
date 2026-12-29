@@ -55,6 +55,7 @@ interface EventPayloads {
     plan_id: string;
     service: ServiceType;
     step_count: number;
+    routing?: RoutingDecision | null;
   };
   "agent.started": AgentStep;
   "agent.completed": AgentStep &
@@ -67,6 +68,14 @@ interface EventPayloads {
 }
 
 export type EventType = keyof EventPayloads;
+export interface RoutingDecision {
+  strategy: "single" | "multi";
+  source: "rules" | "llm" | "fallback";
+  signal: "clear" | "negation" | "conflict" | "unmatched" | "topic";
+  level: "simple" | "standard" | "advanced";
+  fallback?: "budget" | "unavailable" | null;
+}
+
 export type TraceEvent = {
   [K in EventType]: {
     event_id: string;

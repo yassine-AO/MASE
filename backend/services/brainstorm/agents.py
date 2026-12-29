@@ -124,6 +124,21 @@ class _BaseBrainstormAgent(BaseAgent):
             )
 
 
+class DirectAgent(_BaseBrainstormAgent):
+    """Answer the original request in one step using the existing result schema."""
+
+    catalog_id = "brainstorm.direct"
+    output_schema = SynthesisOutput
+    default_temperature = 0.3
+
+    def _build_messages(self, context: AgentContext) -> list[LLMMessage]:
+        return [
+            LLMMessage(role="system", content="Answer directly in the user's language. Respect counts. "
+                       "Return JSON matching " + json.dumps(SynthesisOutput.model_json_schema())),
+            LLMMessage(role="user", content=context.user_input),
+        ]
+
+
 class IdeaGeneratorAgent(_BaseBrainstormAgent):
     """Generate structured candidate ideas and underlying assumptions."""
 

@@ -58,6 +58,8 @@ class RunSummary(BaseModel):
     @computed_field
     @property
     def duration_ms(self) -> float | None:
+        if self.execution_summary is not None:
+            return self.execution_summary.duration_ms
         if self.started_at is None or self.completed_at is None:
             return None
         return (self.completed_at - self.started_at).total_seconds() * 1000

@@ -52,12 +52,25 @@ class RunCancelledPayload(BaseModel):
     reason: str | None = None
 
 
+class RoutingDecision(BaseModel):
+    """Stable codes for explaining the choice without storing free-form model text."""
+
+    model_config = _FROZEN_EVENT_CONFIG
+
+    strategy: Literal["single", "multi"]
+    source: Literal["rules", "llm", "fallback"]
+    signal: Literal["clear", "unmatched", "conflict", "negation", "topic"]
+    level: Literal["simple", "standard", "advanced"]
+    fallback: Literal["unavailable", "budget"] | None = None
+
+
 class PlanSelectedPayload(BaseModel):
     model_config = _FROZEN_EVENT_CONFIG
 
     plan_id: NonEmptyStr
     service: ServiceType
     step_count: int = Field(..., ge=1)
+    routing: RoutingDecision | None = None
 
 
 class AgentStartedPayload(BaseModel):

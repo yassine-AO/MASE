@@ -12,6 +12,7 @@ import "./history.css";
 
 const plans = new Map([
   ["document.standard.v1", "Analyse PDF"],
+  ["brainstorm.direct.v1", "Brainstorm · Agent unique"],
   ["brainstorm.simple.v1", "Brainstorm · Simple"],
   ["brainstorm.standard.v1", "Brainstorm · Standard"],
   ["brainstorm.advanced.v1", "Brainstorm · Avancé"],

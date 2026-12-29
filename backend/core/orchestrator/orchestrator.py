@@ -1,6 +1,7 @@
 """Execute a validated plan with isolated state, budgets, timeouts, and typed messages."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 import time
 
@@ -35,6 +36,9 @@ _BUDGET_ERROR_CODES = frozenset({
 })
 
 
+PlanSelector = Callable[[str, ExecutionPolicy], Awaitable[tuple[ExecutionPlan, events.RoutingDecision]]]
+
+
 class Orchestrator:
     """Reuse the resolver across runs. Pass a fresh stream to observe a run."""
 
@@ -57,6 +61,7 @@ class Orchestrator:
         stream: EventStream | None = None,
         policy: ExecutionPolicy | None = None,
         pricing: PricingCatalog | None = None,
+        select_plan: PlanSelector | None = None,
     ) -> RunState:
         """Return a terminal snapshot without modifying the caller's pending state."""
         if stream is None:
@@ -65,13 +70,28 @@ class Orchestrator:
             raise ValueError("Expected an empty event stream for this run.")
         effective_policy = policy if policy is not None else self._policy
         effective_pricing = pricing if pricing is not None else self._pricing
+        tracker = RunBudgetTracker(
+            run_id=run_state.run_id, service=run_state.service, plan_id=plan.plan_id,
+            policy=effective_policy, pricing=effective_pricing,
+        )
+        routing = None
+        if select_plan is not None:
+            # Charge classification and execution to the same run, including elapsed time.
+            token = current_run_tracker.set(tracker)
+            try:
+                plan, routing = await select_plan(run_state.user_input, effective_policy)
+            finally:
+                current_run_tracker.reset(token)
+            tracker.plan_id = plan.plan_id
+            run_state = run_state.model_copy(update={"plan_id": plan.plan_id})
         execution = _Execution(
             self._resolver,
             run_state,
             plan,
             stream,
             effective_policy,
-            effective_pricing,
+            tracker,
+            routing,
         )
         return await execution.run()
 
@@ -86,7 +106,8 @@ class _Execution:
         plan: ExecutionPlan,
         stream: EventStream,
         policy: ExecutionPolicy,
-        pricing: PricingCatalog | None,
+        tracker: RunBudgetTracker,
+        routing: events.RoutingDecision | None,
     ) -> None:
         self.policy = policy
         self.resolver = resolver
@@ -96,13 +117,12 @@ class _Execution:
         self.stream = stream
         self.agents = {step.step_id: step.agent_id for step in plan.steps}
         self.bus = MessageBus(stream, self.agents.values())
-        self.tracker = RunBudgetTracker(
-            run_id=state.run_id,
-            service=state.service,
-            plan_id=plan.plan_id,
-            policy=policy,
-            pricing=pricing,
-        )
+        self.tracker = tracker
+        self.routing = routing
+
+    def _duration_ms(self, state: RunState) -> float | None:
+        # Hybrid inference happens before run.started and belongs in the total.
+        return self.tracker.elapsed_seconds() * 1000 if self.routing else _wall_duration_ms(state)
 
     async def run(self) -> RunState:
         state = self.memory.snapshot()
@@ -110,20 +130,22 @@ class _Execution:
             service=state.service, user_input=state.user_input
         ))
         self.stream.publish(events.PlanSelectedPayload(
-            plan_id=state.plan_id, service=state.service, step_count=len(self.agents)
+            plan_id=state.plan_id, service=state.service, step_count=len(self.agents), routing=self.routing
         ))
         self.memory.start()
         self.stream.publish(events.RunStartedPayload(plan_id=state.plan_id))
 
         tracker_token = current_run_tracker.set(self.tracker)
         deadline_cm = (
-            asyncio.timeout(self.policy.run_timeout_seconds)
+            asyncio.timeout(self.tracker.remaining_run_seconds())
             if self.policy.run_timeout_seconds is not None
             else nullcontext()
         )
         try:
             try:
                 async with deadline_cm:
+                    if self.tracker.remaining_run_seconds() == 0:
+                        raise TimeoutError
                     error = await self._schedule()
             except TimeoutError:
                 self.tracker.note_limit_exceeded(
@@ -145,7 +167,7 @@ class _Execution:
             except asyncio.CancelledError:
                 self.memory.cancel()
                 snap = self.memory.snapshot()
-                wall_ms = _wall_duration_ms(snap)
+                wall_ms = self._duration_ms(snap)
                 summary = self.tracker.build_summary(
                     status=RunStatus.CANCELLED,
                     termination_reason="Run cancelled.",
@@ -158,7 +180,7 @@ class _Execution:
             if error is not None:
                 self.memory.fail(error)
                 snap = self.memory.snapshot()
-                wall_ms = _wall_duration_ms(snap)
+                wall_ms = self._duration_ms(snap)
                 run_metrics = self.tracker.to_run_execution_metrics(duration_ms=wall_ms)
                 summary = self.tracker.build_summary(
                     status=RunStatus.FAILED,
@@ -172,7 +194,7 @@ class _Execution:
 
             self.memory.complete()
             result = self.memory.snapshot()
-            wall_ms = _wall_duration_ms(result)
+            wall_ms = self._duration_ms(result)
             run_metrics = self.tracker.to_run_execution_metrics(duration_ms=wall_ms)
             summary = self.tracker.build_summary(
                 status=RunStatus.COMPLETED,
