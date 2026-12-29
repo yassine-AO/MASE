@@ -5,6 +5,8 @@
 > React displays live agent activity, structured results and historical playback. FastAPI accepts Brainstorm runs, streams typed events, and stores execution traces in PostgreSQL. See the [API and trace storage guide](docs/architecture/fastapi-and-trace-storage.md), the [Brainstorm guide](docs/architecture/brainstorm-service.md), and the [runtime guide](docs/architecture/orchestration-and-message-bus.md).
 >
 > **Task 09 — Research Engine.** Search, source reading, evidence verification and synthesis use the existing orchestration and replay stack. See the [Research service guide](docs/architecture/research-service.md).
+>
+> **Task 10 — Trace Replay & Execution Limits.** Ordered zero-execution trace replay (`GET /api/v1/runs/{run_id}/replay`, `WS /api/v1/runs/{run_id}/events`), per-run execution limits (`ExecutionPolicy`), centralized budget/timeout enforcement, and cost observability. See the [Trace Replay and Execution Limits guide](docs/architecture/trace-replay-and-execution-limits.md).
 
 ---
 
@@ -175,8 +177,9 @@ MASE/
 #### `backend/`
 - `backend/api/` — Exposes health, runs, history, traces, uploads, and event streaming.
 - `backend/core/` — Coordinates service-independent execution.
-- `backend/core/orchestrator/` — Resolves agents, schedules steps and enforces execution policy.
+- `backend/core/orchestrator/` — Resolves agents, schedules steps and enforces execution policy, budgets, timeouts, and cost pricing.
 - `backend/core/registry/` — Validates agent metadata and plans.
+- `backend/core/trace/` — Reconstructs and verifies deterministic simulation replays from persisted trace events without re-executing agents or providers.
 - `backend/core/message_bus/` — Delivers typed messages and streams ordered events.
 - `backend/core/memory/` — Isolates per-run state and builds agent contexts.
 - `backend/agents/` — Defines BaseAgent for service implementations.

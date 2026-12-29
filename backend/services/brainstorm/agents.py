@@ -105,6 +105,7 @@ class _BaseBrainstormAgent(BaseAgent):
                     step_id=context.step_id,
                     agent_id=self.agent_id,
                     retryable=exc.retryable,
+                    details=exc.details,
                 ),
             )
         except Exception:

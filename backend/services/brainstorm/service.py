@@ -2,7 +2,7 @@
 
 from backend.adapters.llm import BaseLLMAdapter, MockLLMAdapter
 from backend.core.message_bus import EventStream
-from backend.core.orchestrator import AgentResolver, ExecutionPolicy, Orchestrator
+from backend.core.orchestrator import AgentResolver, ExecutionPolicy, Orchestrator, PricingCatalog
 from backend.core.registry import AgentRegistry, MvpCatalog, build_mvp_catalog
 from backend.router import RuleRouter
 from backend.schemas.enums import RunStatus, ServiceType
@@ -42,6 +42,7 @@ class BrainstormService:
         *,
         catalog: MvpCatalog | None = None,
         policy: ExecutionPolicy | None = None,
+        pricing: PricingCatalog | None = None,
         model: str | None = None,
     ) -> None:
         self._llm = llm if llm is not None else MockLLMAdapter()
@@ -54,7 +55,19 @@ class BrainstormService:
             self._llm,
             model=model,
         )
-        self._orchestrator = Orchestrator(self._resolver, policy=policy)
+        self._policy = policy if policy is not None else ExecutionPolicy()
+        self._pricing = pricing
+        self._orchestrator = Orchestrator(
+            self._resolver, policy=self._policy, pricing=self._pricing
+        )
+
+    @property
+    def policy(self) -> ExecutionPolicy:
+        return self._policy
+
+    @property
+    def pricing(self) -> PricingCatalog | None:
+        return self._pricing
 
     @property
     def llm(self) -> BaseLLMAdapter:
@@ -76,6 +89,8 @@ class BrainstormService:
         *,
         plan_id: str | None = None,
         stream: EventStream | None = None,
+        policy: ExecutionPolicy | None = None,
+        pricing: PricingCatalog | None = None,
     ) -> BrainstormRunResult:
         """Execute a Brainstorm request and return the final state, synthesis, and trace."""
         if plan_id is not None:
@@ -93,7 +108,7 @@ class BrainstormService:
         )
         run_stream = stream if stream is not None else EventStream(initial_state.run_id)
         final_state = await self._orchestrator.execute(
-            initial_state, plan, stream=run_stream
+            initial_state, plan, stream=run_stream, policy=policy, pricing=pricing
         )
 
         synthesis: SynthesisOutput | None = None
@@ -104,4 +119,5 @@ class BrainstormService:
             run_state=final_state,
             synthesis=synthesis,
             trace=run_stream.history(),
+            execution_summary=run_stream.execution_summary,
         )

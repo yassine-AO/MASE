@@ -4,6 +4,7 @@ import Timeline from "../components/Timeline";
 import DocumentResult from "../components/DocumentResult";
 import ResearchResult from "../components/ResearchResult";
 import Result from "../components/Result";
+import RunMetricsCard from "../components/RunMetricsCard";
 import { statuses } from "../components/runStatus";
 export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
   const { detail, events, error, connection, reload } = useRun(run, fresh);
@@ -47,6 +48,12 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
           {events.find((e) => e.event_type === "run.cancelled")?.payload.reason}
         </p>
       )}
+      <RunMetricsCard
+        detail={detail}
+        events={events}
+        finished={finished}
+        connection={connection}
+      />
       <div className={detail?.final_result ? "split" : ""}>
         {detail?.final_result && (
           "findings" in detail.final_result ? <ResearchResult result={detail.final_result} /> :

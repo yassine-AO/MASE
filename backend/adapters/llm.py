@@ -2,6 +2,8 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from contextvars import ContextVar
+import functools
 import json
 import os
 import time
@@ -13,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, m
 from backend.schemas.enums import ErrorCode, NonEmptyStr
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
+_in_tracked_llm_call: ContextVar[bool] = ContextVar("mase_in_tracked_llm_call", default=False)
 
 
 class LLMAdapterError(Exception):
@@ -24,10 +27,17 @@ class LLMAdapterError(Exception):
         *,
         error_code: ErrorCode = ErrorCode.LLM_PROVIDER_ERROR,
         retryable: bool = False,
+        details: dict[str, JsonValue] | None = None,
+        consumption_possible: bool | None = None,
     ) -> None:
         super().__init__(message)
         self.error_code = error_code
         self.retryable = retryable
+        self.details = details
+        if consumption_possible is None:
+            self.consumption_possible = error_code != ErrorCode.RATE_LIMIT_ERROR
+        else:
+            self.consumption_possible = consumption_possible
 
 
 class LLMMessage(BaseModel):
@@ -80,6 +90,7 @@ class LLMResponse(BaseModel):
 
     content: str
     model: NonEmptyStr
+    provider: NonEmptyStr | None = None
     usage: LLMUsage | None = None
     latency_ms: float | None = Field(default=None, ge=0.0)
 
@@ -99,6 +110,56 @@ def _strip_json_fences(raw_text: str) -> str:
 
 class BaseLLMAdapter(ABC):
     """Abstract interface for all LLM provider adapters."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        orig_generate = cls.__dict__.get("generate")
+        if orig_generate is None or getattr(orig_generate, "_mase_budget_wrapped", False):
+            return
+
+        @functools.wraps(orig_generate)
+        async def _tracked_generate(self: BaseLLMAdapter, request: LLMRequest) -> LLMResponse:
+            if _in_tracked_llm_call.get():
+                return await orig_generate(self, request)
+            from backend.core.orchestrator.budget import current_run_tracker
+
+            tracker = current_run_tracker.get()
+            if tracker is None:
+                return await orig_generate(self, request)
+
+            provider = getattr(self, "_provider", None) or getattr(self, "provider", None)
+            if provider is None and isinstance(self, MockLLMAdapter):
+                provider = "mock"
+            model = (
+                request.model
+                or getattr(self, "_model", None)
+                or getattr(self, "_default_model", None)
+                or getattr(self, "model", None)
+            )
+            reservation = await tracker.reserve_llm_call(
+                request, provider=provider, model=model
+            )
+            effective_request = (
+                request.model_copy(update={"max_tokens": reservation.effective_max_tokens})
+                if reservation.effective_max_tokens != request.max_tokens
+                else request
+            )
+            token = _in_tracked_llm_call.set(True)
+            try:
+                response = await orig_generate(self, effective_request)
+            except BaseException as exc:
+                consumption_possible = getattr(exc, "consumption_possible", True)
+                tracker.reconcile_llm_failure_sync(
+                    reservation, consumption_possible=bool(consumption_possible)
+                )
+                raise
+            finally:
+                _in_tracked_llm_call.reset(token)
+            await tracker.reconcile_llm_success(reservation, response)
+            return response
+
+        _tracked_generate._mase_budget_wrapped = True  # type: ignore[attr-defined]
+        setattr(cls, "generate", _tracked_generate)
 
     @abstractmethod
     async def generate(self, request: LLMRequest) -> LLMResponse:
@@ -291,6 +352,7 @@ class MockLLMAdapter(BaseLLMAdapter):
         return LLMResponse(
             content=content,
             model=request.model or self._default_model,
+            provider="mock",
             usage=LLMUsage(
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
@@ -311,6 +373,7 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
         base_url: str = "https://api.openai.com/v1",
         timeout_seconds: float = 30.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        provider: str | None = None,
     ) -> None:
         if not api_key or not api_key.strip():
             raise ValueError("api_key must be a non-empty string.")
@@ -319,6 +382,14 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
         self._base_url = base_url.rstrip("/")
         self._timeout_seconds = timeout_seconds
         self._transport = transport
+        if provider is not None:
+            self._provider = provider
+        elif "groq.com" in self._base_url:
+            self._provider = "groq"
+        elif "openai.com" in self._base_url:
+            self._provider = "openai"
+        else:
+            self._provider = "openai_compatible"
 
     async def generate(self, request: LLMRequest) -> LLMResponse:
         """Send a chat completion request using httpx.AsyncClient."""
@@ -346,17 +417,33 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
                 transport=self._transport,
             ) as client:
                 response = await client.post(endpoint, json=payload, headers=headers)
+        except httpx.ConnectTimeout as exc:
+            raise LLMAdapterError(
+                "LLM provider connection timed out before dispatch.",
+                error_code=ErrorCode.TIMEOUT_ERROR,
+                retryable=True,
+                consumption_possible=False,
+            ) from exc
         except httpx.TimeoutException as exc:
             raise LLMAdapterError(
                 "LLM provider request timed out.",
                 error_code=ErrorCode.TIMEOUT_ERROR,
                 retryable=True,
+                consumption_possible=True,
+            ) from exc
+        except httpx.ConnectError as exc:
+            raise LLMAdapterError(
+                "LLM provider connection failed before dispatch.",
+                error_code=ErrorCode.LLM_PROVIDER_ERROR,
+                retryable=True,
+                consumption_possible=False,
             ) from exc
         except httpx.RequestError as exc:
             raise LLMAdapterError(
                 "LLM provider network request failed.",
                 error_code=ErrorCode.LLM_PROVIDER_ERROR,
                 retryable=True,
+                consumption_possible=True,
             ) from exc
 
         latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
@@ -366,18 +453,21 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
                 "LLM provider rate limit exceeded.",
                 error_code=ErrorCode.RATE_LIMIT_ERROR,
                 retryable=True,
+                consumption_possible=False,
             )
         if response.status_code >= 500:
             raise LLMAdapterError(
                 f"LLM provider server error (HTTP {response.status_code}).",
                 error_code=ErrorCode.LLM_PROVIDER_ERROR,
                 retryable=True,
+                consumption_possible=True,
             )
         if response.status_code >= 400:
             raise LLMAdapterError(
                 f"LLM provider rejected request (HTTP {response.status_code}).",
                 error_code=ErrorCode.LLM_PROVIDER_ERROR,
                 retryable=False,
+                consumption_possible=False,
             )
 
         try:
@@ -412,6 +502,7 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
         return LLMResponse(
             content=content,
             model=str(data.get("model") or model),
+            provider=self._provider,
             usage=usage,
             latency_ms=latency_ms,
         )
@@ -438,6 +529,7 @@ def create_llm_adapter(
             api_key=resolved_key,
             model=model or os.getenv("LLM_MODEL", GROQ_DEFAULT_MODEL),
             base_url=base_url or os.getenv("LLM_BASE_URL", GROQ_DEFAULT_BASE_URL),
+            provider="groq",
         )
     if resolved_provider in {"openai", "openai_compatible"}:
         resolved_key = api_key or os.getenv("LLM_API_KEY", "")
@@ -446,10 +538,12 @@ def create_llm_adapter(
                 api_key=resolved_key,
                 model=model or os.getenv("LLM_MODEL", GROQ_DEFAULT_MODEL),
                 base_url=GROQ_DEFAULT_BASE_URL,
+                provider="groq",
             )
         return OpenAICompatibleLLMAdapter(
             api_key=resolved_key,
             model=model or os.getenv("LLM_MODEL", "gpt-4o-mini"),
             base_url=base_url or os.getenv("LLM_BASE_URL", "https://api.openai.com/v1"),
+            provider=resolved_provider,
         )
     raise ValueError(f"Unsupported LLM provider: {resolved_provider}")

@@ -69,9 +69,31 @@ def test_research_live_stream_concurrency_and_durable_replay(settings, monkeypat
     with TestClient(create_app(settings, research=ResearchService(llm, search_factory=unexpected))) as restarted:
         assert restarted.get(research["run_url"]).json() == detail
         assert restarted.get(research["trace_url"]).json() == trace
+        replay = restarted.get(research["run_url"] + "/replay").json()["replay"]
+        assert replay["integrity_verified"] is True
+        assert replay["final_result"] == detail["final_result"]
         with restarted.websocket_connect(research["events_url"]) as ws:
             assert events_through_terminal(ws) == events
     assert llm.calls == []
+
+
+def test_research_tool_limit_blocks_search_before_dispatch(settings):
+    def unexpected(_):
+        pytest.fail("A zero tool budget must prevent search")
+
+    service = ResearchService(MockLLMAdapter(), search_factory=unexpected)
+    with TestClient(create_app(settings, research=service)) as client:
+        response = client.post("/api/v1/runs", json={
+            "service": "research", "prompt": QUESTION,
+            "execution_policy": {"max_tool_calls": 0},
+        })
+        assert response.status_code == 202
+        links = response.json()
+        with client.websocket_connect(links["events_url"]) as ws:
+            events = events_through_terminal(ws)
+        assert all(event["event_type"] != "tool.called" for event in events)
+        detail = client.get(links["run_url"]).json()
+        assert detail["error"]["error_code"] == "TOOL_CALL_LIMIT_EXCEEDED"
 
 
 def test_provider_failure_is_persisted_without_fabricated_citations(settings, monkeypatch):

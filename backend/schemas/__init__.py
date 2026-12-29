@@ -50,10 +50,17 @@ from backend.schemas.events import (
     TraceEventAdapter,
 )
 from backend.schemas.message import Message
+from backend.schemas.metrics import (
+    AggregateMetricBreakdown,
+    AttemptMetricRecord,
+    BudgetSnapshot,
+    RunExecutionSummary,
+)
 from backend.schemas.plan import ExecutionPlan, ExecutionStep
 from backend.schemas.run import VALID_RUN_TRANSITIONS, RunState
 
 __all__ = [
+    "AggregateMetricBreakdown",
     "AgentCompletedEvent",
     "AgentCompletedPayload",
     "AgentContext",
@@ -64,7 +71,9 @@ __all__ = [
     "AgentResult",
     "AgentStartedEvent",
     "AgentStartedPayload",
+    "AttemptMetricRecord",
     "BaseEvent",
+    "BudgetSnapshot",
     "ErrorCode",
     "ErrorResponse",
     "EventType",
@@ -84,6 +93,7 @@ __all__ = [
     "RunCompletedPayload",
     "RunCreatedEvent",
     "RunCreatedPayload",
+    "RunExecutionSummary",
     "RunFailedEvent",
     "RunFailedPayload",
     "RunStartedEvent",

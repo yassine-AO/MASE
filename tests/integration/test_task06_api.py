@@ -251,7 +251,9 @@ def test_engine_failures_are_persisted_and_safe(settings, timeout):
 
         adapter = MockLLMAdapter(responses={"brainstorm.generator": unavailable})
     service = BrainstormService(
-        llm=adapter, policy=ExecutionPolicy(timeout_seconds=0.1, max_retries=1),
+        llm=adapter,
+        # Disable strict token-budget blocking so timeout retry behavior is exercised as in Task 06.
+        policy=ExecutionPolicy(timeout_seconds=0.1, max_retries=1, strict_budget=False),
     )
     with TestClient(create_app(settings, service)) as client:
         accepted = create_run(client, "Suggest ideas.")
@@ -327,7 +329,7 @@ def test_migration_constraints_and_atomic_rollback(client):
                         event_type=created.event_type, timestamp=created.timestamp, payload={},
                     ))
         async with repo.sessions() as db:
-            assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "0002_documents"
+            assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "0003_task10_limits"
             assert "PostgreSQL" in await db.scalar(text("SELECT version()"))
         assert (await repo.trace(state.run_id)).events == [created]
         await repo.fail_active(state.run_id, "Test complete.")

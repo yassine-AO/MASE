@@ -105,6 +105,9 @@ export default function HistoryPage() {
                       item.service === "research" ? "Research" : "Brainstorm")}
                 </strong>
                 <code title={item.run_id}>{item.run_id.slice(0, 8)}</code>
+                {item.total_tokens != null && (
+                  <small>{item.total_tokens.toLocaleString("fr-FR")} tok</small>
+                )}
               </div>
               <time dateTime={item.created_at}>
                 {dateFormat.format(new Date(item.created_at))}

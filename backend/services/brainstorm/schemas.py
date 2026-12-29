@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.schemas.enums import NonEmptyStr
 from backend.schemas.events import TraceEvent
+from backend.schemas.metrics import RunExecutionSummary
 from backend.schemas.run import RunState
 
 
@@ -108,3 +109,4 @@ class BrainstormRunResult(BaseModel):
     run_state: RunState
     synthesis: SynthesisOutput | None = None
     trace: list[TraceEvent] = Field(default_factory=list)
+    execution_summary: RunExecutionSummary | None = None

@@ -4,10 +4,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+from pydantic import JsonValue
 from sqlalchemy import select, text
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.core.trace.replay import ReplaySnapshot, replay_events, verify_trace_against_run
 from backend.database.models import EventRow, MessageRow, MetricRow, RunRow, UploadRow
 from backend.schemas import events
 from backend.schemas.enums import ErrorCode, EventType, RunStatus, utc_now
@@ -22,7 +24,7 @@ TERMINAL_EVENTS = {
 }
 HISTORY_COLUMNS = (
     RunRow.run_id, RunRow.service, RunRow.plan_id, RunRow.status, RunRow.created_at,
-    RunRow.updated_at, RunRow.started_at, RunRow.completed_at,
+    RunRow.updated_at, RunRow.started_at, RunRow.completed_at, RunRow.execution_summary,
 )
 
 
@@ -38,12 +40,19 @@ class TraceRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self.sessions = sessions
 
-    async def create_run(self, state: RunState) -> None:
+    async def create_run(
+        self,
+        state: RunState,
+        *,
+        execution_policy: dict[str, JsonValue] | None = None,
+    ) -> None:
         async with self.sessions.begin() as db:
             db.add(RunRow(
                 run_id=state.run_id, service=state.service, user_input=state.user_input,
                 status=state.status, created_at=state.created_at,
-                updated_at=state.updated_at, run_metadata={}, last_sequence=0,
+                updated_at=state.updated_at, run_metadata={},
+                execution_policy=execution_policy,
+                last_sequence=0,
             ))
 
     async def get_run(self, run_id: UUID) -> RunRow | None:
@@ -62,12 +71,17 @@ class TraceRepository:
             result = await db.execute(query.limit(limit).offset(offset))
             return result.mappings().all()
 
-    async def append(self, event: events.TraceEvent) -> None:
+    async def append(
+        self,
+        event: events.TraceEvent,
+        *,
+        execution_summary: dict[str, JsonValue] | None = None,
+    ) -> None:
         async with self.sessions.begin() as db:
             run = await db.get(RunRow, event.run_id, with_for_update=True)
             if run is None or run.status not in ACTIVE:
                 raise ValueError("Expected an active run.")
-            self._record(db, run, event)
+            self._record(db, run, event, execution_summary=execution_summary)
 
             if isinstance(event, events.AgentStartedEvent):
                 payload = event.payload
@@ -75,7 +89,7 @@ class TraceRepository:
                 if metric is None:
                     db.add(MetricRow(
                         run_id=run.run_id, step_id=payload.step_id,
-                        agent_id=payload.agent_id, attempts=1,
+                        agent_id=payload.agent_id, attempts=1, attempt_history=[],
                     ))
                 else:
                     metric.attempts += 1
@@ -85,10 +99,30 @@ class TraceRepository:
                 if metric is None or metric.agent_id != event.payload.agent_id:
                     raise ValueError("Expected a started agent attempt.")
                 measured = event.payload.metrics
-                metric.metrics = measured.model_dump(mode="json") if measured is not None else None
+                dumped_metrics = measured.model_dump(mode="json") if measured is not None else None
+                metric.metrics = dumped_metrics
+                history = list(metric.attempt_history or [])
+                history.append({
+                    "attempt": metric.attempts,
+                    "status": "success" if isinstance(event, events.AgentCompletedEvent) else "failed",
+                    "error_code": (
+                        event.payload.error.error_code.value
+                        if isinstance(event, events.AgentFailedEvent)
+                        else None
+                    ),
+                    "timestamp": event.timestamp.isoformat(),
+                    "metrics": dumped_metrics,
+                })
+                metric.attempt_history = history
 
     @staticmethod
-    def _record(db: AsyncSession, run: RunRow, event: events.TraceEvent) -> None:
+    def _record(
+        db: AsyncSession,
+        run: RunRow,
+        event: events.TraceEvent,
+        *,
+        execution_summary: dict[str, JsonValue] | None = None,
+    ) -> None:
         if event.sequence_number != run.last_sequence + 1:
             raise ValueError("Expected the next run event sequence.")
         db.add(EventRow(
@@ -115,6 +149,8 @@ class TraceRepository:
                 run.final_result = event.payload.final_result
             elif isinstance(event, events.RunFailedEvent):
                 run.error = event.payload.error.model_dump(mode="json")
+            if execution_summary is not None:
+                run.execution_summary = execution_summary
 
     async def fail_active(self, run_id: UUID, message: str) -> None:
         """Close the durable prefix using the next available sequence."""
@@ -158,6 +194,34 @@ class TraceRepository:
                 MetricRow.run_id == run_id,
             ).order_by(MetricRow.step_id))
             return TraceRows(run, list(messages), await self._events(db, run), list(metrics))
+
+    async def replay(
+        self, run_id: UUID, *, up_to_sequence: int | None = None
+    ) -> tuple[RunRow, ReplaySnapshot] | None:
+        """Reconstruct a verified ReplaySnapshot strictly from persisted PostgreSQL tables."""
+        async with self.sessions.begin() as db:
+            await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+            run = await db.get(RunRow, run_id)
+            if run is None:
+                return None
+            recorded = await self._events(db, run)
+            full_snapshot = replay_events(recorded, expected_run_id=run.run_id)
+            verify_trace_against_run(
+                full_snapshot,
+                expected_status=RunStatus(run.status),
+                expected_last_sequence=run.last_sequence,
+                expected_final_result=run.final_result,
+                expected_error=run.error,
+            )
+            if up_to_sequence is not None:
+                snapshot = replay_events(
+                    recorded,
+                    expected_run_id=run.run_id,
+                    up_to_sequence=up_to_sequence,
+                )
+            else:
+                snapshot = full_snapshot
+            return run, snapshot
 
     @staticmethod
     async def _events(

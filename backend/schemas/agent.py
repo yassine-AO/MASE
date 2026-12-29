@@ -15,10 +15,17 @@ class ExecutionMetrics(BaseModel):
 
     duration_ms: float | None = Field(default=None, ge=0.0)
     model_name: NonEmptyStr | None = None
+    provider: NonEmptyStr | None = None
     prompt_tokens: int | None = Field(default=None, ge=0)
     completion_tokens: int | None = Field(default=None, ge=0)
     total_tokens: int | None = Field(default=None, ge=0)
     estimated_cost_usd: float | None = Field(default=None, ge=0.0)
+    llm_calls: int | None = Field(default=None, ge=0)
+    tool_calls: int | None = Field(default=None, ge=0)
+    attempt: int | None = Field(default=None, ge=1)
+    is_mock: bool | None = None
+    cost_known: bool | None = None
+    usage_reported: bool | None = None
 
     @model_validator(mode="after")
     def validate_token_counts(self) -> "ExecutionMetrics":
