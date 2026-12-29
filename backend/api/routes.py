@@ -14,6 +14,7 @@ from backend.api.schemas import (
     StepMetrics, TraceMessage, UploadReceipt,
 )
 from backend.api.uploads import receive_pdf_form, store_pdf
+from backend.database.models import UploadRow
 from backend.database.repository import ACTIVE, TraceRepository
 from backend.schemas.enums import RunStatus, ServiceType
 from backend.schemas.run import RunState
@@ -32,11 +33,19 @@ def repository(request: Request) -> TraceRepository:
 
 @router.post("/runs", status_code=202)
 async def create_run(body: CreateRun, request: Request, response: Response) -> RunAccepted:
-    if body.service != ServiceType.BRAINSTORM:
+    if body.service == ServiceType.DOCUMENT_ANALYZER:
+        if not body.upload_id or not body.mode:
+            raise HTTPException(422, "Document runs require upload_id and mode.")
+        async with repository(request).sessions() as db:
+            if not await db.get(UploadRow, body.upload_id):
+                raise HTTPException(404, "Unknown upload.")
+    elif body.mode or body.upload_id:
+        raise HTTPException(422, "Only document runs accept PDF options.")
+    elif body.service != ServiceType.BRAINSTORM:
         raise HTTPException(503, "Service unavailable.")
     repository(request)
     state = RunState(service=body.service, user_input=body.prompt)
-    await request.app.state.run_manager.submit(state)
+    await request.app.state.run_manager.submit(state, body.upload_id, body.mode)
     run_url = str(request.app.url_path_for("get_run", run_id=state.run_id))
     response.headers["Location"] = run_url
     return RunAccepted(

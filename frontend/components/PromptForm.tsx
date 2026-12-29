@@ -75,8 +75,8 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
           ? "La demande doit contenir du texte."
           : "";
 
-  async function send(pdf?: File) {
-    if (pending.current || (!pdf && (!text || invalid))) return;
+  async function send(pdf?: File, mode?: "qa" | "summary") {
+    if (pending.current || (!pdf && mode !== "summary" && (!text || invalid))) return;
     const controller = new AbortController();
     pending.current = controller;
     const { signal } = controller;
@@ -101,7 +101,10 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
           );
         }
       } else {
-        const run = await api.create(text, signal);
+        const run = await api.create(
+          mode === "summary" ? "Résume le document et ses concepts principaux." : text,
+          signal, mode && receipt ? { upload_id: receipt.upload_id, mode } : undefined,
+        );
         if (!signal.aborted) submit(run);
       }
     } catch (e) {
@@ -181,8 +184,8 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
       </form>
       {error && <p role="alert">{error}</p>}
       <p className="note" id="pdf-note">
-        <Info /> Les PDF sont stockés séparément ({fileSize(maxBytes)} max.).
-        Seul le texte est analysé.
+        <Info /> PDF · {fileSize(maxBytes)} et 100 pages maximum.
+        Après import, choisissez le résumé ou posez une question dans le champ ci-dessus.
       </p>
       {receipt && (
         <div role="status" className="card receipt">
@@ -191,6 +194,13 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
             Dernier PDF importé · <strong>{receipt.original_name}</strong> (
             {fileSize(receipt.size_bytes)})<br />
             <code>{receipt.upload_id}</code>
+            <p>Les passages analysés peuvent être envoyés au fournisseur IA configuré.</p>
+            <div className="pdf-actions">
+              <button type="button" className="primary" disabled={!!busy}
+                onClick={() => void send(undefined, "summary")}>Résumer le PDF</button>
+              <button type="button" disabled={!!busy || !text || !!invalid}
+                onClick={() => void send(undefined, "qa")}>Interroger le PDF</button>
+            </div>
           </div>
         </div>
       )}

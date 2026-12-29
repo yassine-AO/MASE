@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from pgvector.sqlalchemy import Vector
 from pydantic import JsonValue
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
@@ -100,6 +101,7 @@ class MetricRow(Base):
 
 class UploadRow(Base):
     __tablename__ = "uploads"
+    page_count: Mapped[int | None]
     __table_args__ = (CheckConstraint("size_bytes > 0", name="ck_uploads_size"),)
 
     upload_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -108,3 +110,13 @@ class UploadRow(Base):
     mime_type: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int]
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+
+    upload_id: Mapped[UUID] = mapped_column(ForeignKey("uploads.upload_id", ondelete="CASCADE"), primary_key=True)
+    ordinal: Mapped[int] = mapped_column(primary_key=True)
+    page: Mapped[int]
+    passage: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))

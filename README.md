@@ -179,7 +179,7 @@ MASE/
 - `backend/services/` — Will contain the high-level service workflows built on top of the core engine.
 - `backend/services/brainstorm/` — Implements the Brainstorm Engine workflow (idea generation, critique, feasibility analysis, and synthesis).
 - `backend/services/research/` — Will implement the Research Engine workflow (information retrieval, source analysis, and fact verification).
-- `backend/services/document_analyzer/` — Will implement the Document Analyzer workflow (PDF ingestion, claim verification, and page-referenced summaries).
+- `backend/services/document_analyzer/` — Indexes PDF passages, retrieves evidence and validates quotes for page-referenced summaries and answers.
 - `backend/adapters/` — Provides unified adapter interfaces to external APIs and tools (e.g., `BaseLLMAdapter`, `MockLLMAdapter`, `OpenAICompatibleLLMAdapter`).
 - `backend/router/` — Selects a Brainstorm plan using deterministic rules.
 - `backend/database/` — Will contain database models, connection setup, migrations, and trace storage persistence.
@@ -256,7 +256,7 @@ The project is developed by a team of three engineering students with provisiona
 
 ## I. Current Project Status
 
-The Brainstorm engine supports the Simple, Standard, and Advanced plans. The API accepts concurrent runs and makes the PostgreSQL journal available through REST and WebSocket. Research, Document Analyzer execution, and learned routing are future work.
+The Brainstorm engine supports the Simple, Standard, and Advanced plans. The API accepts concurrent runs and makes the PostgreSQL journal available through REST and WebSocket. Document Analyzer uses the same orchestration and trace APIs. Research and learned routing are future work.
 
 After installing the backend dependencies, run the offline scenarios from the repository root.
 
@@ -300,6 +300,7 @@ source .venv/bin/activate
 # .\.venv\Scripts\Activate.ps1
 
 pip install -r backend/requirements.txt
+python scripts/download_embeddings.py  # once per user, about 500 MB
 ```
 
 From the repository root, start PostgreSQL, apply the migration, and run the API:
@@ -339,7 +340,7 @@ Vite reads client settings from `frontend/.env.local`. For custom settings, copy
 1. In **Atelier**, enter a request of up to 12,000 characters or choose an example. Select **Lancer la simulation** and follow agent activity. With `LLM_PROVIDER=mock`, results are deterministic and runs may finish almost instantly.
 2. Inspect ranked ideas, risks, feasibility and action plans. **Références internes** shows matching agent contributions. Brainstorm supplies no external citations.
 3. Use **Historique** to filter by status and reopen a run. **Rejouer** reconstructs agent states from the saved events. Select an event to inspect its data. Playback uses one event per second at 1× and preserves the original timestamps.
-4. **Importer un PDF** stores a separate PDF. The latest receipt stays in the current tab's session storage. Only the text prompt is sent to Brainstorm. Document analysis belongs to Task 08.
+4. **Importer un PDF** stores a separate PDF. The latest receipt stays in the current tab's session storage. Use **Résumer le PDF** for a summary or enter a question and click **Interroger le PDF**. **Lancer la simulation** still sends only the prompt to Brainstorm.
 
 #### Frontend verification
 
@@ -353,7 +354,7 @@ npm test
 
 The build type-checks the app and tests, then bundles the app. The default browser suite uses simulated HTTP and WebSocket traffic and skips the database scenario. Set `CHROME_CHANNEL=chrome` to use installed Google Chrome instead of downloading Chromium.
 
-To include the integration scenario, start FastAPI with `LLM_PROVIDER=mock` and a dedicated development database. This test creates one PDF upload and one simulation. Run one of the following commands.
+To include the integration scenario, start FastAPI with `LLM_PROVIDER=mock` and a dedicated development database. The integration tests create PDFs and simulations and need the local E5 model. Run one of the following commands.
 
 ```bash
 MASE_E2E=1 npm test -- --workers=2
@@ -375,3 +376,43 @@ python -m pytest -v tests
 ```
 
 Set `MASE_TEST_DATABASE_URL` to a dedicated PostgreSQL database ending in `_test` to include the PostgreSQL integration tests. See the [PowerShell setup and end-to-end demo](docs/architecture/fastapi-and-trace-storage.md#validation-sur-un-postgresql-isolé).
+
+## Task 08 · Document Analyzer
+
+Run the setup above with PostgreSQL 15 and pgvector. Compose provides the extension.
+The migration needs permission to create the vector extension. Keep existing volumes
+and back up any older PostgreSQL installation before switching images.
+The model cache is in ~/.cache/mase/e5-small. Inference runs locally on CPU.
+
+1. Upload a text PDF using POST /api/v1/uploads (multipart field "file").
+2. Send the receipt UUID in POST /api/v1/runs.
+
+```json
+{
+  "service": "document_analyzer",
+  "upload_id": "replace-with-upload-uuid",
+  "mode": "qa",
+  "prompt": "What does the report say about wind energy?"
+}
+```
+
+For a summary use "mode": "summary" and a prompt such as "Summarize the main concepts."
+Follow the standard run, trace and event URLs. Page numbers start at 1.
+The extract step builds the index once per upload. Subsequent runs reuse it.
+The retrieve step selects the six closest passages for Q&A, or all passages in
+document order for summaries. The analyzer batches up to twelve passages per
+LLM call. The verifier rejects unknown sources and mismatched quotes. It derives
+page numbers from the index. Quote matching cannot establish semantic entailment.
+
+- Limits are 10 MiB by default, 100 pages and 256 passages of up to 450 characters.
+  Scanned pages need external OCR. Page gaps are returned in unreadable_pages.
+- With LLM_PROVIDER=mock the service returns labeled excerpts for offline testing.
+  A configured live provider receives the prompt and selected passages, potentially
+  the full readable text for summaries. Use only authorized documents.
+- Files, passages, embeddings and traces persist locally. This is a trusted local
+  demo without per-user access controls. Keep it bound to loopback.
+- Run python -m pytest tests with MASE_TEST_DATABASE_URL pointing to a separate
+  database ending in _test. See the frontend integration instructions above.
+- Model reference [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small).
+  [PyMuPDF extraction](https://pymupdf.readthedocs.io/en/latest/recipes-text.html)
+  and [pgvector cosine search](https://github.com/pgvector/pgvector).

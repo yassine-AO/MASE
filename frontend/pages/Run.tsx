@@ -1,6 +1,7 @@
 import type { RunLinks } from "../types/run";
 import { useRun } from "../hooks/useRun";
 import Timeline from "../components/Timeline";
+import DocumentResult from "../components/DocumentResult";
 import Result from "../components/Result";
 import { statuses } from "../components/runStatus";
 export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
@@ -14,7 +15,7 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
   const finished = !!detail && !["running", "pending"].includes(detail.status);
   return (
     <>
-      <b className="label">{plan || "Brainstorm"}</b>
+      <b className="label">{plan || (detail?.service === "document_analyzer" ? "PDF" : "Brainstorm")}</b>
       <h1>Simulation</h1>
       <code>{run.run_id}</code>
       <p role="status">
@@ -31,6 +32,12 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
       {detail?.error && (
         <p role="alert">
           {detail.error.error_code} · {detail.error.message}
+          {detail.error.agent_id === "document.extract" && (
+            <span> Vérifiez que le PDF contient du texte lisible. Pour un scan, utilisez un OCR. Pour un long document, divisez le fichier.</span>
+          )}
+          {detail.error.agent_id === "document.verify" && (
+            <span> Une citation est introuvable dans le PDF. Relancez l’analyse.</span>
+          )}
         </p>
       )}
       {detail?.status === "cancelled" && (
@@ -40,6 +47,8 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
       )}
       <div className={detail?.final_result ? "split" : ""}>
         {detail?.final_result && (
+          "citations" in detail.final_result ?
+          <DocumentResult result={detail.final_result} /> :
           <Result result={detail.final_result} events={events} />
         )}
         <Timeline events={events} finished={finished} />

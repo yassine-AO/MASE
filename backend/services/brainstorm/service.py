@@ -57,6 +57,10 @@ class BrainstormService:
         self._orchestrator = Orchestrator(self._resolver, policy=policy)
 
     @property
+    def llm(self) -> BaseLLMAdapter:
+        return self._llm
+
+    @property
     def catalog(self) -> MvpCatalog:
         """Return the validated agent and plan catalogue used by this service."""
         return self._catalog

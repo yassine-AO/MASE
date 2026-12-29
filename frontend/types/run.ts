@@ -9,7 +9,18 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface DocumentOutput {
+  upload_id: string;
+  mode: "qa" | "summary";
+  page_count: number;
+  unreadable_pages: number[];
+  extractive: boolean;
+  citations: { claim: string; quote: string; source: number; page: number }[];
+}
+
 export interface CreateRun {
+  upload_id?: string;
+  mode?: "qa" | "summary";
   service: ServiceType;
   prompt: string;
 }
@@ -42,7 +53,7 @@ export interface RunSummary {
 
 export interface RunDetail extends RunSummary {
   user_input: string;
-  final_result: SynthesisOutput | null;
+  final_result: SynthesisOutput | DocumentOutput | null;
   error: ErrorResponse | null;
   metadata: JsonObject;
 }

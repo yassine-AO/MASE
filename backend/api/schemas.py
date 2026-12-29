@@ -11,11 +11,14 @@ from backend.schemas.errors import ErrorResponse
 from backend.schemas.events import TraceEvent
 from backend.schemas.message import Message
 from backend.services.brainstorm.schemas import SynthesisOutput
+from backend.services.document_analyzer.analysis import DocumentResult, Mode
 
 
 class CreateRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
     service: ServiceType
+    upload_id: UUID | None = None
+    mode: Mode | None = None
     prompt: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=12000)]
 
     @field_validator("prompt")
@@ -56,7 +59,7 @@ class RunSummary(BaseModel):
 
 class RunDetail(RunSummary):
     user_input: str
-    final_result: SynthesisOutput | None
+    final_result: SynthesisOutput | DocumentResult | None
     error: ErrorResponse | None
     metadata: dict[str, JsonValue] = Field(validation_alias="run_metadata")
 

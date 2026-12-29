@@ -11,6 +11,7 @@ import { statuses } from "../components/runStatus";
 import "./history.css";
 
 const plans = new Map([
+  ["document.standard.v1", "Analyse PDF"],
   ["brainstorm.simple.v1", "Brainstorm · Simple"],
   ["brainstorm.standard.v1", "Brainstorm · Standard"],
   ["brainstorm.advanced.v1", "Brainstorm · Avancé"],
@@ -100,7 +101,7 @@ export default function HistoryPage() {
                 <strong title={item.plan_id ?? undefined}>
                   {plans.get(item.plan_id ?? "") ??
                     item.plan_id ??
-                    "Brainstorm"}
+                    (item.service === "document_analyzer" ? "PDF" : "Brainstorm")}
                 </strong>
                 <code title={item.run_id}>{item.run_id.slice(0, 8)}</code>
               </div>

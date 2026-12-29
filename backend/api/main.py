@@ -16,6 +16,8 @@ from backend.api.run_manager import RunManager
 from backend.api.settings import Settings
 from backend.database.connection import open_engine
 from backend.database.repository import TraceRepository
+from backend.services.document_analyzer.index import DocumentIndex
+from backend.services.document_analyzer.service import DocumentService
 from backend.services.brainstorm import BrainstormService
 
 logger = logging.getLogger(__name__)
@@ -41,7 +43,8 @@ def create_app(settings: Settings | None = None, brainstorm: BrainstormService |
                     repo = TraceRepository(async_sessionmaker(engine, expire_on_commit=False))
                     await repo.recover_interrupted()
                     service = brainstorm if brainstorm is not None else BrainstormService(llm=create_llm_adapter())
-                    manager = RunManager(repo, service)
+                    index = DocumentIndex(repo.sessions, settings.upload_dir.resolve())
+                    manager = RunManager(repo, service, DocumentService(index, service.llm))
                     api.state.repository = repo
                     api.state.run_manager = manager
                     try:
