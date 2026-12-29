@@ -5,6 +5,8 @@ import logging
 from uuid import UUID
 
 from backend.core.message_bus import EventStream
+from backend.core.orchestrator.execution_policy import ExecutionPolicy
+from backend.core.orchestrator.pricing import PricingCatalog
 from backend.database.repository import TERMINAL_EVENTS, TraceRepository
 from backend.schemas.enums import ErrorCode, ServiceType
 from backend.schemas.errors import ErrorResponse
@@ -19,17 +21,48 @@ logger = logging.getLogger(__name__)
 
 
 class RunManager:
-    def __init__(self, repository: TraceRepository, brainstorm: BrainstormService, documents: DocumentService) -> None:
+    def __init__(
+        self,
+        repository: TraceRepository,
+        brainstorm: BrainstormService,
+        documents: DocumentService,
+        *,
+        pricing: PricingCatalog | None = None,
+    ) -> None:
         self.repository = repository
         self.brainstorm = brainstorm
         self.documents = documents
+        self.pricing = pricing if pricing is not None else brainstorm.pricing
         self._writers: set[asyncio.Task[None]] = set()
         self._engines: dict[UUID, asyncio.Task] = {}
         self._stopping = False
 
-    async def submit(self, state: RunState, upload_id: UUID | None, mode: Mode | None) -> None:
-        await self.repository.create_run(state)
-        task = asyncio.create_task(self._execute(state, upload_id, mode), name=f"trace:{state.run_id}")
+    async def submit(
+        self,
+        state: RunState,
+        upload_id: UUID | None,
+        mode: Mode | None,
+        *,
+        policy: ExecutionPolicy | None = None,
+        pricing: PricingCatalog | None = None,
+    ) -> None:
+        effective_policy = policy
+        if effective_policy is None:
+            if state.service == ServiceType.DOCUMENT_ANALYZER:
+                effective_policy = ExecutionPolicy(
+                    timeout_seconds=300, run_timeout_seconds=600, max_retries=0
+                )
+            else:
+                effective_policy = self.brainstorm.policy
+        effective_pricing = pricing if pricing is not None else self.pricing
+        await self.repository.create_run(
+            state,
+            execution_policy=effective_policy.model_dump(mode="json"),
+        )
+        task = asyncio.create_task(
+            self._execute(state, upload_id, mode, effective_policy, effective_pricing),
+            name=f"trace:{state.run_id}",
+        )
         self._writers.add(task)
         task.add_done_callback(self._writers.discard)
 
@@ -39,16 +72,31 @@ class RunManager:
             task.cancel()
         await asyncio.gather(*self._writers)
 
-    async def _execute(self, state: RunState, upload_id: UUID | None, mode: Mode | None) -> None:
+    async def _execute(
+        self,
+        state: RunState,
+        upload_id: UUID | None,
+        mode: Mode | None,
+        policy: ExecutionPolicy,
+        pricing: PricingCatalog | None,
+    ) -> None:
         stream = EventStream(state.run_id)
-        engine = asyncio.create_task(self._produce(state, stream, upload_id, mode), name=f"{state.service.value}:{state.run_id}")
+        engine = asyncio.create_task(
+            self._produce(state, stream, upload_id, mode, policy, pricing),
+            name=f"{state.service.value}:{state.run_id}",
+        )
         try:
             async for event in stream.subscribe():
                 if isinstance(event, RunCompletedEvent):
                     # Keep the terminal database state compatible with the public result contract.
                     schema = DocumentResult if state.service == ServiceType.DOCUMENT_ANALYZER else SynthesisOutput
                     schema.model_validate(event.payload.final_result)
-                await self.repository.append(event)
+                summary_json = (
+                    stream.execution_summary.model_dump(mode="json")
+                    if event.event_type in TERMINAL_EVENTS and stream.execution_summary is not None
+                    else None
+                )
+                await self.repository.append(event, execution_summary=summary_json)
         except asyncio.CancelledError:
             engine.cancel()
             raise
@@ -64,7 +112,15 @@ class RunManager:
         finally:
             await asyncio.gather(engine, return_exceptions=True)
 
-    async def _produce(self, state: RunState, stream: EventStream, upload_id: UUID | None, mode: Mode | None) -> None:
+    async def _produce(
+        self,
+        state: RunState,
+        stream: EventStream,
+        upload_id: UUID | None,
+        mode: Mode | None,
+        policy: ExecutionPolicy,
+        pricing: PricingCatalog | None,
+    ) -> None:
         task = asyncio.current_task()
         assert task is not None
         self._engines[state.run_id] = task
@@ -73,9 +129,13 @@ class RunManager:
                 raise asyncio.CancelledError
             if state.service == ServiceType.DOCUMENT_ANALYZER:
                 assert upload_id is not None and mode is not None
-                await self.documents.run(state, stream, upload_id, mode)
+                await self.documents.run(
+                    state, stream, upload_id, mode, policy=policy, pricing=pricing
+                )
             else:
-                await self.brainstorm.run(state.user_input, stream=stream)
+                await self.brainstorm.run(
+                    state.user_input, stream=stream, policy=policy, pricing=pricing
+                )
         except asyncio.CancelledError:
             self._close_if_open(stream, RunCancelledPayload(reason="Server shutdown."))
         except Exception as exc:

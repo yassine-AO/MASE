@@ -80,6 +80,9 @@ function describe(event: TraceEvent): string[] {
         : [];
     case "run.cancelled":
       return payload.reason ? [payload.reason] : [];
+    case "tool.called":
+    case "tool.completed":
+      return [payload.tool_name];
     default:
       return [];
   }

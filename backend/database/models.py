@@ -54,6 +54,8 @@ class RunRow(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     run_metadata: Mapped[dict[str, JsonValue]] = mapped_column("metadata", JSONB)
+    execution_policy: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB(none_as_null=True))
+    execution_summary: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB(none_as_null=True))
     last_sequence: Mapped[int]
 
 
@@ -97,6 +99,7 @@ class MetricRow(Base):
     agent_id: Mapped[str] = mapped_column(Text)
     attempts: Mapped[int]
     metrics: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB(none_as_null=True))
+    attempt_history: Mapped[list[dict[str, JsonValue]] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class UploadRow(Base):

@@ -14,6 +14,7 @@ from backend.adapters.llm import create_llm_adapter
 from backend.api.routes import router
 from backend.api.run_manager import RunManager
 from backend.api.settings import Settings
+from backend.core.orchestrator.pricing import PricingCatalog
 from backend.database.connection import open_engine
 from backend.database.repository import TraceRepository
 from backend.services.document_analyzer.index import DocumentIndex
@@ -24,7 +25,12 @@ logger = logging.getLogger(__name__)
 _WRITER_LOCK = 6135206001
 
 
-def create_app(settings: Settings | None = None, brainstorm: BrainstormService | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    brainstorm: BrainstormService | None = None,
+    *,
+    pricing: PricingCatalog | None = None,
+) -> FastAPI:
     settings = settings if settings is not None else Settings.from_env()
 
     @asynccontextmanager
@@ -42,9 +48,18 @@ def create_app(settings: Settings | None = None, brainstorm: BrainstormService |
                 try:
                     repo = TraceRepository(async_sessionmaker(engine, expire_on_commit=False))
                     await repo.recover_interrupted()
-                    service = brainstorm if brainstorm is not None else BrainstormService(llm=create_llm_adapter())
+                    service = (
+                        brainstorm
+                        if brainstorm is not None
+                        else BrainstormService(llm=create_llm_adapter(), pricing=pricing)
+                    )
                     index = DocumentIndex(repo.sessions, settings.upload_dir.resolve())
-                    manager = RunManager(repo, service, DocumentService(index, service.llm))
+                    manager = RunManager(
+                        repo,
+                        service,
+                        DocumentService(index, service.llm),
+                        pricing=pricing,
+                    )
                     api.state.repository = repo
                     api.state.run_manager = manager
                     try:

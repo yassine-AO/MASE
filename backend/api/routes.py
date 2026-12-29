@@ -10,10 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.datastructures import UploadFile
 
 from backend.api.schemas import (
-    CreateRun, HistoryPage, RunAccepted, RunDetail, RunSummary, RunTrace,
+    CreateRun, HistoryPage, RunAccepted, RunDetail, RunReplayResponse, RunSummary, RunTrace,
     StepMetrics, TraceMessage, UploadReceipt,
 )
 from backend.api.uploads import receive_pdf_form, store_pdf
+from backend.core.trace.replay import TraceIntegrityError
 from backend.database.models import UploadRow
 from backend.database.repository import ACTIVE, TraceRepository
 from backend.schemas.enums import RunStatus, ServiceType
@@ -45,7 +46,9 @@ async def create_run(body: CreateRun, request: Request, response: Response) -> R
         raise HTTPException(503, "Service unavailable.")
     repository(request)
     state = RunState(service=body.service, user_input=body.prompt)
-    await request.app.state.run_manager.submit(state, body.upload_id, body.mode)
+    await request.app.state.run_manager.submit(
+        state, body.upload_id, body.mode, policy=body.execution_policy
+    )
     run_url = str(request.app.url_path_for("get_run", run_id=state.run_id))
     response.headers["Location"] = run_url
     return RunAccepted(
@@ -87,6 +90,25 @@ async def get_trace(run_id: UUID, request: Request) -> RunTrace:
         messages=[TraceMessage.model_validate(message) for message in trace.messages],
         events=trace.events,
         metrics=[StepMetrics.model_validate(metric) for metric in trace.metrics],
+    )
+
+
+@router.get("/runs/{run_id}/replay")
+async def replay_run(
+    run_id: UUID,
+    request: Request,
+    up_to_sequence: Annotated[int | None, Query(ge=0, le=_MAX_SEQUENCE)] = None,
+) -> RunReplayResponse:
+    try:
+        replayed = await repository(request).replay(run_id, up_to_sequence=up_to_sequence)
+    except TraceIntegrityError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if replayed is None:
+        raise HTTPException(404, "Run not found.")
+    run, snapshot = replayed
+    return RunReplayResponse(
+        run=RunDetail.model_validate(run),
+        replay=snapshot,
     )
 
 

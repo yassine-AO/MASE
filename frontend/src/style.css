@@ -614,3 +614,32 @@ article h2 {
 .document-result section { border-top: 1px solid #8292ab55; padding: .8rem 0; }
 .document-result summary { cursor: pointer; font-weight: 600; }
 .document-result blockquote { margin: .8rem 0; padding-left: 1rem; border-left: 3px solid #8292ab; }
+
+.metrics-panel { padding: 18px 22px; }
+.metrics-head { justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; }
+.metrics-head h2 { margin: 0; font-size: 17px; }
+.mode-pill.live { background: #143733; color: #7ef0c8; }
+.mode-pill.replay { background: #1d2d47; color: #9ecbff; }
+.limit-banner {
+  background: #361d2a;
+  color: #ffacb7;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.metrics-grid > div {
+  background: #0a111d;
+  border: 1px solid #1d2a3d;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.metrics-grid small { display: block; font-size: 12px; }
+.metrics-grid strong { display: block; font-size: 15px; margin-top: 2px; }
+.metrics-grid .submetric { margin-top: 4px; color: #8fa3bf; font-size: 11px; }

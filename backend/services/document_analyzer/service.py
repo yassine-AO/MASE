@@ -38,7 +38,11 @@ class DocumentAgent(BaseAgent):
             error = ErrorResponse(
                 **ids, run_id=context.run_id,
                 error_code=getattr(exc, "error_code", ErrorCode.VALIDATION_ERROR),
-                message=str(exc) if isinstance(exc, DocumentError) else "Document generation failed.",
+                message=str(exc) if isinstance(exc, DocumentError) else (
+                    str(exc) if getattr(exc, "details", None) else "Document generation failed."
+                ),
+                retryable=getattr(exc, "retryable", False),
+                details=getattr(exc, "details", None),
             )
             return AgentResult(**ids, status=AgentExecutionStatus.FAILED, error=error)
 
@@ -48,7 +52,7 @@ class DocumentService:
         self.index = index
         self.llm = llm
 
-    async def run(self, state, stream, upload_id, mode):
+    async def run(self, state, stream, upload_id, mode, *, policy=None, pricing=None):
         # Keep raw passages out of the event log and scoped to this run.
         count = 0
         passages = {}
@@ -96,7 +100,9 @@ class DocumentService:
         plans.register(ExecutionPlan(plan_id="document.standard.v1", service=SERVICE,
                                      steps=steps, final_step_id="verify"))
         plan = RuleRouter(plans).route(SERVICE, state.user_input)
-        policy = ExecutionPolicy(timeout_seconds=300, max_retries=0)
-        return await Orchestrator(resolver, policy=policy).execute(
+        effective_policy = policy if policy is not None else ExecutionPolicy(
+            timeout_seconds=300, run_timeout_seconds=600, max_retries=0
+        )
+        return await Orchestrator(resolver, policy=effective_policy, pricing=pricing).execute(
             state.model_copy(update={"plan_id": plan.plan_id}), plan, stream=stream
         )
