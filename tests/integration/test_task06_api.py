@@ -123,7 +123,7 @@ def test_create_validation(service, prompt, status):
         assert response.status_code == status
         assert "input" not in response.json()
         if status == 503:
-            assert response.json()["detail"] == "Service unavailable."
+            assert response.json()["detail"] == "Trace storage unavailable."
 
 
 def test_reads_and_missing_websocket(client):

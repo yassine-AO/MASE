@@ -18,6 +18,31 @@ export interface DocumentOutput {
   citations: { claim: string; quote: string; source: number; page: number }[];
 }
 
+export interface ResearchClaim {
+  claim_id: string;
+  claim: string;
+  kind: "fact" | "interpretation";
+  citations: {
+    number: number;
+    source_id: string;
+    passage_id: string;
+    quote: string;
+    url: string;
+  }[];
+}
+
+export interface ResearchOutput {
+  question: string;
+  provider: "mock" | "tavily";
+  language: string;
+  summary: string;
+  status: "supported" | "insufficient_evidence" | "conflicting_evidence";
+  findings: ResearchClaim[];
+  sources: { source_id: string; title: string; consulted_url: string | null }[];
+  limitations: string[];
+  contradictions: { positions: [ResearchClaim, ResearchClaim] }[];
+}
+
 export interface CreateRun {
   upload_id?: string;
   mode?: "qa" | "summary";
@@ -53,7 +78,7 @@ export interface RunSummary {
 
 export interface RunDetail extends RunSummary {
   user_input: string;
-  final_result: SynthesisOutput | DocumentOutput | null;
+  final_result: SynthesisOutput | DocumentOutput | ResearchOutput | null;
   error: ErrorResponse | null;
   metadata: JsonObject;
 }

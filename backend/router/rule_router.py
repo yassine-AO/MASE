@@ -41,6 +41,7 @@ class RoutingRule:
 
 DEFAULT_BRAINSTORM_RULE_ID = "DEFAULT_STANDARD"
 DEFAULT_BRAINSTORM_PLAN_ID = BRAINSTORM_STANDARD_PLAN_ID
+RESEARCH_PLAN_ID = "research.standard.v1"
 
 # Ordered by descending priority: Advanced > Standard explicit > Simple.
 BRAINSTORM_RULES: tuple[RoutingRule, ...] = (
@@ -192,6 +193,8 @@ class RuleRouter:
         resolved_service = _resolve_service(service)
         raw_prompt = _validate_user_input(user_input)
 
+        if resolved_service == ServiceType.RESEARCH and self._plan_registry.list_plans(resolved_service):
+            return "RESEARCH_STANDARD", RESEARCH_PLAN_ID
         if resolved_service == ServiceType.DOCUMENT_ANALYZER and self._plan_registry.list_plans(resolved_service):
             return "DOCUMENT_STANDARD", "document.standard.v1"
 

@@ -10,6 +10,7 @@ export type ErrorCode =
   | "LLM_PROVIDER_ERROR"
   | "TIMEOUT_ERROR"
   | "RATE_LIMIT_ERROR"
+  | "SEARCH_CONFIGURATION_ERROR"
   | "INTERNAL_ERROR";
 
 export interface ErrorResponse {

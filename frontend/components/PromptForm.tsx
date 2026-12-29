@@ -53,9 +53,11 @@ interface Props {
   prompt: string;
   onChange: (value: string) => void;
   submit: (run: RunLinks) => void;
+  service: "brainstorm" | "research";
+  onService: (value: "brainstorm" | "research") => void;
 }
 
-export default function PromptForm({ input, prompt, onChange, submit }: Props) {
+export default function PromptForm({ input, prompt, onChange, submit, service, onService }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<"upload" | "run" | null>(null);
@@ -66,6 +68,7 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
   const text = prompt.trim();
   // Python counts Unicode code points, while HTML maxLength counts UTF-16 units.
   const length = Array.from(text).length;
+  const searchTooLong = service === "research" && Array.from(text.replace(/\s+/g, " ")).length > 400;
   const invalid =
     length > 12000
       ? "La demande dépasse 12 000 caractères."
@@ -76,7 +79,7 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
           : "";
 
   async function send(pdf?: File, mode?: "qa" | "summary") {
-    if (pending.current || (!pdf && mode !== "summary" && (!text || invalid))) return;
+    if (pending.current || (!pdf && mode !== "summary" && (!text || invalid || (!mode && searchTooLong)))) return;
     const controller = new AbortController();
     pending.current = controller;
     const { signal } = controller;
@@ -104,6 +107,7 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
         const run = await api.create(
           mode === "summary" ? "Résume le document et ses concepts principaux." : text,
           signal, mode && receipt ? { upload_id: receipt.upload_id, mode } : undefined,
+          service,
         );
         if (!signal.aborted) submit(run);
       }
@@ -126,6 +130,16 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
           void send();
         }}
       >
+        <label className="service-choice">
+          Service
+          <select value={service} disabled={!!busy} onChange={(event) => {
+            onService(event.target.value === "research" ? "research" : "brainstorm");
+            setError("");
+          }}>
+            <option value="brainstorm">Brainstorm</option>
+            <option value="research">Research</option>
+          </select>
+        </label>
         <textarea
           aria-label="Votre demande"
           ref={input}
@@ -139,7 +153,8 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
             onChange(e.target.value);
             setError("");
           }}
-          placeholder="Décrivez votre idée, vos objectifs et vos contraintes…"
+          placeholder={service === "research" ? "Posez une question à documenter…" :
+            "Décrivez votre idée, vos objectifs et vos contraintes…"}
           required
         />
         {invalid && (
@@ -147,6 +162,7 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
             {invalid}
           </p>
         )}
+        {searchTooLong && !invalid && <p role="alert">La question Research dépasse 400 caractères normalisés.</p>}
         <div className="row">
           <input
             hidden
@@ -175,9 +191,9 @@ export default function PromptForm({ input, prompt, onChange, submit }: Props) {
           <button
             type="submit"
             className="primary"
-            disabled={!!busy || !text || !!invalid}
+            disabled={!!busy || !text || !!invalid || searchTooLong}
           >
-            {busy === "run" ? "Lancement…" : "Lancer la simulation"}
+            {busy === "run" ? "Lancement…" : service === "research" ? "Lancer la recherche" : "Lancer la simulation"}
             <ArrowRight />
           </button>
         </div>

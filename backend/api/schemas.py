@@ -12,6 +12,7 @@ from backend.schemas.events import TraceEvent
 from backend.schemas.message import Message
 from backend.services.brainstorm.schemas import SynthesisOutput
 from backend.services.document_analyzer.analysis import DocumentResult, Mode
+from backend.services.research.schemas import ResearchResult
 
 
 class CreateRun(BaseModel):
@@ -59,7 +60,7 @@ class RunSummary(BaseModel):
 
 class RunDetail(RunSummary):
     user_input: str
-    final_result: SynthesisOutput | DocumentResult | None
+    final_result: SynthesisOutput | DocumentResult | ResearchResult | None
     error: ErrorResponse | None
     metadata: dict[str, JsonValue] = Field(validation_alias="run_metadata")
 
