@@ -192,6 +192,9 @@ class RuleRouter:
         resolved_service = _resolve_service(service)
         raw_prompt = _validate_user_input(user_input)
 
+        if resolved_service == ServiceType.DOCUMENT_ANALYZER and self._plan_registry.list_plans(resolved_service):
+            return "DOCUMENT_STANDARD", "document.standard.v1"
+
         if resolved_service not in self._SUPPORTED_SERVICES:
             raise ServiceUnavailableError(
                 f"Service '{resolved_service.value}' is recognized but has no active routing policy.",

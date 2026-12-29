@@ -115,7 +115,7 @@ def test_health_without_database_and_cors():
 @pytest.mark.parametrize(("service", "prompt", "status"), [
     ("brainstorm", "", 422), ("brainstorm", "  \t", 422), ("brainstorm", 3, 422),
     ("brainstorm", "x" * 12001, 422), ("brainstorm", "x\x00", 422), ("invalid", "x", 422),
-    ("research", "x", 503), ("document_analyzer", "x", 503),
+    ("research", "x", 503), ("document_analyzer", "x", 422),
 ])
 def test_create_validation(service, prompt, status):
     with TestClient(create_app(Settings())) as client:
@@ -327,7 +327,7 @@ def test_migration_constraints_and_atomic_rollback(client):
                         event_type=created.event_type, timestamp=created.timestamp, payload={},
                     ))
         async with repo.sessions() as db:
-            assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "0001_task06"
+            assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "0002_documents"
             assert "PostgreSQL" in await db.scalar(text("SELECT version()"))
         assert (await repo.trace(state.run_id)).events == [created]
         await repo.fail_active(state.run_id, "Test complete.")
@@ -426,3 +426,62 @@ def test_pdf_upload_and_cleanup_on_database_error(client, settings, monkeypatch)
     assert response.status_code == 503
     assert "SECRET" not in response.text
     assert list(settings.upload_dir.glob("*")) == [path]
+
+
+def test_document_pipeline(database_url, tmp_path, monkeypatch):
+    import pymupdf
+    from backend.services.document_analyzer import index
+
+    calls = []
+
+    def embedding(texts, query=False):
+        calls.append(query)
+        return [([1., 0.] if query or "wind" in t else [0., 1.]) + [0.] * 382 for t in texts]
+
+    monkeypatch.setattr(index, "embed", embedding)
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        for i in range(7):
+            pdf.new_page().insert_text((72, 72), "solar energy " + str(i))
+        pdf.new_page().insert_text((72, 72), "wind energy")
+        data = pdf.tobytes()
+    settings = Settings(database_url=database_url, upload_dir=tmp_path)
+    with TestClient(create_app(settings, BrainstormService())) as api:
+        receipt = api.post("/api/v1/uploads", files={"file": ("test.pdf", data, "application/pdf")})
+        body = dict(service="document_analyzer", prompt="wind?", upload_id=str(uuid4()), mode="qa")
+        assert api.post("/api/v1/runs", json=body).status_code == 404
+        body["upload_id"] = receipt.json()["upload_id"]
+        for mode in ("summary", "qa"):
+            body["mode"] = mode
+            run = api.post("/api/v1/runs", json=body).json()
+            with api.websocket_connect(run["events_url"]) as ws:
+                events = events_through_terminal(ws)
+            assert events[-1]["event_type"] == "run.completed", events[-2:]
+            result = api.get(run["run_url"]).json()["final_result"]
+            assert result["unreadable_pages"] == [1]
+            assert result["upload_id"] == body["upload_id"]
+            assert api.get(run["trace_url"]).json()["run"]["final_result"] == result
+            if mode == "summary":
+                assert len(result["citations"]) == 8
+            else:
+                assert result["citations"][0]["page"] == 9
+                assert len(result["citations"]) == 6
+        assert calls == [False, True]
+
+
+def test_empty_document_fails_without_model(client):
+    receipt = client.post("/api/v1/uploads", files={"file": ("blank.pdf", PDF, "application/pdf")})
+    body = dict(service="document_analyzer", prompt="Summary", mode="summary",
+                upload_id=receipt.json()["upload_id"])
+    run = client.post("/api/v1/runs", json=body).json()
+    with client.websocket_connect(run["events_url"]) as ws:
+        events = events_through_terminal(ws)
+    assert events[-1]["event_type"] == "run.failed"
+    detail = client.get(run["run_url"]).json()
+    assert detail["error"]["agent_id"] == "document.extract"
+    assert detail["final_result"] is None
+
+
+def test_pdf_fields_rejected_on_brainstorm(client):
+    body = dict(service="brainstorm", prompt="Ideas", upload_id=str(uuid4()))
+    assert client.post("/api/v1/runs", json=body).status_code == 422

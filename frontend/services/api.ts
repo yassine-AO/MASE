@@ -53,6 +53,14 @@ function isDetail(run: RunDetail, id: string) {
     return false;
   const result = run.final_result;
   if (!result) return run.status !== "completed";
+  if ("citations" in result) {
+    return run.service === "document_analyzer" && validId(result.upload_id) &&
+      Number.isInteger(result.page_count) && typeof result.extractive === "boolean" &&
+      Array.isArray(result.unreadable_pages) && result.unreadable_pages.every(Number.isInteger) &&
+      Array.isArray(result.citations) && result.citations.every(c =>
+        typeof c?.claim === "string" && typeof c.quote === "string" &&
+        Number.isInteger(c.page) && c.page > 0 && c.page <= result.page_count);
+  }
   const strings = (values: string[]) =>
     Array.isArray(values) && values.every((value) => typeof value === "string");
   return (
@@ -115,7 +123,7 @@ export const api = {
       { signal },
     );
   },
-  create: (prompt: string, signal?: AbortSignal) =>
+  create: (prompt: string, signal?: AbortSignal, pdf?: { upload_id: string; mode: "qa" | "summary" }) =>
     request<RunAccepted>(
       runs,
       (run) =>
@@ -132,7 +140,8 @@ export const api = {
         signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          service: "brainstorm",
+          service: pdf ? "document_analyzer" : "brainstorm",
+          ...pdf,
           prompt,
         } satisfies CreateRun),
       },

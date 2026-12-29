@@ -608,3 +608,9 @@ article h2 {
     }
   }
 }
+
+.pdf-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
+.document-result { padding: 1.4rem; min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.document-result section { border-top: 1px solid #8292ab55; padding: .8rem 0; }
+.document-result summary { cursor: pointer; font-weight: 600; }
+.document-result blockquote { margin: .8rem 0; padding-left: 1rem; border-left: 3px solid #8292ab; }

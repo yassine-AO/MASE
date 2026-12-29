@@ -20,6 +20,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 
+from backend.adapters.pdf import MAX_PAGES
 from backend.api.settings import Settings
 from backend.database.models import UploadRow
 from backend.database.repository import TraceRepository
@@ -123,6 +124,8 @@ def _write_pdf(source: BinaryIO, destination: Path, max_bytes: int) -> int:
         with PdfReader(source, strict=True) as reader:
             if reader.is_encrypted:
                 raise HTTPException(422, "Encrypted PDFs are not supported.")
+            if len(reader.pages) > MAX_PAGES:
+                raise HTTPException(422, f"PDF exceeds {MAX_PAGES} pages.")
             if reader.root_object.get("/Type") != "/Catalog" or len(reader.pages) == 0:
                 raise HTTPException(422, "Invalid PDF structure.")
     except (PyPdfError, LookupError, RecursionError, TypeError, ValueError):

@@ -22,7 +22,9 @@ function httpError(status: number, detail: unknown) {
   };
   let message = messages[status] ?? "La requête a échoué.";
   if (status === 422 && typeof detail === "string") {
-    if (detail === "Encrypted PDFs are not supported.")
+    if (detail === "PDF exceeds 100 pages.")
+      message = "Le PDF dépasse la limite de 100 pages.";
+    else if (detail === "Encrypted PDFs are not supported.")
       message = "Les PDF chiffrés ne sont pas pris en charge.";
     else if (detail.includes("PDF") || detail.includes("filename"))
       message = "PDF invalide. Vérifiez le fichier et son nom.";
