@@ -1,0 +1,28 @@
+{
+  "service": "research",
+  "prompt": "What is the default transaction isolation level in PostgreSQL according to the PostgreSQL documentation?",
+  "status": "completed",
+  "checks": {
+    "correct": true,
+    "official": true,
+    "grounded": true
+  },
+  "ms": 25584.078,
+  "usd": 0.00918389,
+  "error": null,
+  "provider": "tavily",
+  "metrics": {
+    "sources_found": 5,
+    "sources_read": 5,
+    "passages_retained": 10,
+    "claims_proposed": 1,
+    "claims_verified": 1,
+    "citations_valid": 2,
+    "citations_rejected": 0
+  },
+  "summary": "The default transaction isolation level in PostgreSQL is READ COMMITTED. [1] [2]",
+  "urls": [
+    "https://www.postgresql.org/docs/7.4/sql-set-transaction.html",
+    "https://www.postgresql.org/docs/9.3/transaction-iso.html"
+  ]
+}

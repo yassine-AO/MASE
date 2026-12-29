@@ -1,0 +1,195 @@
+{
+  "attempts": 55,
+  "call_failures": 19,
+  "first": {
+    "rule": {
+      "n": 36,
+      "calls": 0,
+      "valid": 36,
+      "matched": 23,
+      "mean_ms": 0.194275,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    },
+    "llm": {
+      "n": 36,
+      "calls": 36,
+      "valid": 17,
+      "matched": 17,
+      "mean_ms": 566.45253056,
+      "mean_known_usd": 6.686e-05,
+      "unknown_costs": 19
+    },
+    "hybrid": {
+      "n": 36,
+      "calls": 17,
+      "valid": 26,
+      "matched": 24,
+      "mean_ms": 263.62312222,
+      "mean_known_usd": 1.908e-05,
+      "unknown_costs": 10
+    },
+    "fixed": {
+      "n": 36,
+      "calls": 0,
+      "valid": 36,
+      "matched": 12,
+      "mean_ms": 0,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    }
+  },
+  "latest": {
+    "rule": {
+      "n": 36,
+      "calls": 0,
+      "valid": 36,
+      "matched": 23,
+      "mean_ms": 0.18423056,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    },
+    "llm": {
+      "n": 36,
+      "calls": 36,
+      "valid": 36,
+      "matched": 36,
+      "mean_ms": 735.461,
+      "mean_known_usd": 6.89e-05,
+      "unknown_costs": 0
+    },
+    "hybrid": {
+      "n": 36,
+      "calls": 17,
+      "valid": 36,
+      "matched": 34,
+      "mean_ms": 363.37592778,
+      "mean_known_usd": 3.447e-05,
+      "unknown_costs": 0
+    },
+    "fixed": {
+      "n": 36,
+      "calls": 0,
+      "valid": 36,
+      "matched": 12,
+      "mean_ms": 0,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    }
+  },
+  "validation": {
+    "rule": {
+      "n": 12,
+      "calls": 0,
+      "valid": 12,
+      "matched": 7,
+      "mean_ms": 0.169025,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    },
+    "llm": {
+      "n": 12,
+      "calls": 12,
+      "valid": 12,
+      "matched": 12,
+      "mean_ms": 786.47720833,
+      "mean_known_usd": 6.883e-05,
+      "unknown_costs": 0
+    },
+    "hybrid": {
+      "n": 12,
+      "calls": 7,
+      "valid": 12,
+      "matched": 12,
+      "mean_ms": 469.09656667,
+      "mean_known_usd": 4.234e-05,
+      "unknown_costs": 0
+    },
+    "fixed": {
+      "n": 12,
+      "calls": 0,
+      "valid": 12,
+      "matched": 4,
+      "mean_ms": 0,
+      "mean_known_usd": 0,
+      "unknown_costs": 0
+    }
+  },
+  "answer_attempts": 26,
+  "execution_pairs": 17,
+  "answer_failures": 9,
+  "initial_answers": {
+    "rule": {
+      "successes": 2,
+      "checks": 3,
+      "completed_mean_ms": 25681.9919,
+      "completed_mean_known_usd": 0.00267419,
+      "unknown_costs": 1
+    },
+    "llm": {
+      "successes": 2,
+      "checks": 4,
+      "completed_mean_ms": 9436.06815,
+      "completed_mean_known_usd": 0.00117389,
+      "unknown_costs": 2
+    },
+    "hybrid": {
+      "successes": 2,
+      "checks": 4,
+      "completed_mean_ms": 9065.66145,
+      "completed_mean_known_usd": 0.00114343,
+      "unknown_costs": 2
+    },
+    "fixed": {
+      "successes": 4,
+      "checks": 6,
+      "completed_mean_ms": 33250.485,
+      "completed_mean_known_usd": 0.0032438,
+      "unknown_costs": 0
+    },
+    "single": {
+      "successes": 4,
+      "checks": 8,
+      "completed_mean_ms": 1673.4325,
+      "completed_mean_known_usd": 0.00077808,
+      "unknown_costs": 2
+    }
+  },
+  "latest_answers": {
+    "rule": {
+      "successes": 6,
+      "checks": 10,
+      "completed_mean_ms": 21835.90288333,
+      "completed_mean_known_usd": 0.00329163,
+      "unknown_costs": 0
+    },
+    "llm": {
+      "successes": 6,
+      "checks": 10,
+      "completed_mean_ms": 22299.40993333,
+      "completed_mean_known_usd": 0.00335129,
+      "unknown_costs": 0
+    },
+    "hybrid": {
+      "successes": 6,
+      "checks": 10,
+      "completed_mean_ms": 21938.1801,
+      "completed_mean_known_usd": 0.00331872,
+      "unknown_costs": 0
+    },
+    "fixed": {
+      "successes": 6,
+      "checks": 10,
+      "completed_mean_ms": 27631.98333333,
+      "completed_mean_known_usd": 0.00314896,
+      "unknown_costs": 0
+    },
+    "single": {
+      "successes": 6,
+      "checks": 12,
+      "completed_mean_ms": 1636.665,
+      "completed_mean_known_usd": 0.00074328,
+      "unknown_costs": 0
+    }
+  }
+}

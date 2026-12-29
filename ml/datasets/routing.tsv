@@ -1,0 +1,43 @@
+id	split	target	prompt
+01	train	simple	Quick ideas for a student podcast, titles only.
+02	train	standard	Compare two campus lunch services with pros and cons.
+03	train	advanced	Design a solar kiosk with a feasibility study for a 5000 MAD budget.
+04	train	simple	Donne trois noms pour une application de randonnée.
+05	train	standard	Propose deux clubs et explique pourquoi chacun pourrait échouer.
+06	train	advanced	Plan a village mesh network with equipment costs, capacity limits and mitigations.
+07	train	simple	Quickly name two games without a risk analysis.
+08	train	standard	No feasibility study. Give two gardening ideas with a critique of each.
+09	train	advanced	Donne rapidement une étude de faisabilité pour une ferme urbaine.
+10	train	simple	Une réponse courte avec deux slogans pour un musée.
+11	train	standard	Propose deux moyens de transport et leurs avantages et inconvénients.
+12	train	advanced	Propose un robot de tri avec une analyse des risques.
+13	train	simple	Give a brief answer with names for a bakery.
+14	train	standard	Critique two ways to reuse clothing.
+15	train	advanced	Propose flood sensors with technical constraints and an installation budget.
+16	train	simple	Donne quelques idées de couleurs pour un logo.
+17	train	standard	Compare deux formats de festival et leurs points faibles.
+18	train	advanced	Étudie les contraintes techniques d’un distributeur à énergie solaire.
+19	train	simple	Titles for a book about trade-offs. Just a list.
+20	train	standard	Suggest two ways to attract library users and weigh each one.
+21	train	advanced	Develop a cold chain with a comprehensive analysis of cost and risks.
+22	train	simple	Nomme une agence de critique littéraire, rien de plus.
+23	train	standard	Donne rapidement deux options de tutorat avec leurs avantages et inconvénients.
+24	train	advanced	Dimensionne une serre pour 8000 MAD avec ressources, risques et solutions.
+25	validation	simple	Quickly suggest two names for a campus bicycle repair shop.
+26	validation	standard	Propose deux ateliers de dessin avec les avantages et inconvénients de chacun.
+27	validation	advanced	Design one rainwater collection system for a school with a feasibility study under 3000 MAD.
+28	validation	simple	Donne deux noms de café sans étude de faisabilité.
+29	validation	standard	Suggest two ways to reduce food waste and explain a drawback of each.
+30	validation	advanced	Propose un séchoir de fruits pour 2000 MAD avec matériaux, coûts et risques.
+31	validation	simple	Quick answer with two names for a risk analysis startup.
+32	validation	standard	Give a short answer with pros and cons for two ways to organize music lessons.
+33	validation	advanced	Plan a mobile library with equipment, staffing and maintenance costs within 9000 MAD.
+34	validation	simple	Donne rapidement trois titres pour une exposition photo.
+35	validation	standard	Compare deux concepts de jeu de cartes sans analyse approfondie.
+36	validation	advanced	Propose une borne de recharge et une analyse approfondie de ses risques.
+37	test	simple	List three names for a pottery studio.
+38	test	standard	Compare deux modes de livraison de fleurs et les limites de chacun.
+39	test	advanced	Propose a maker space with a feasibility study for 15000 MAD.
+40	test	simple	Propose deux titres de journal sans critique.
+41	test	standard	Quickly compare two recycling incentives with pros and cons.
+42	test	advanced	Planifie une cantine mobile avec matériel, risques et budget de 12000 MAD.
