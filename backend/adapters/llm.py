@@ -449,8 +449,12 @@ class OpenAICompatibleLLMAdapter(BaseLLMAdapter):
         latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
 
         if response.status_code == 429:
+            delay = response.headers.get("retry-after", "").strip()
+            details = ({"retry_after_seconds": int(delay)}
+                       if delay.isascii() and delay.isdigit() and len(delay) <= 8 else None)
             raise LLMAdapterError(
                 "LLM provider rate limit exceeded.",
+                details=details,
                 error_code=ErrorCode.RATE_LIMIT_ERROR,
                 retryable=True,
                 consumption_possible=False,

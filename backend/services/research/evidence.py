@@ -1,6 +1,7 @@
 """Admit only evidence backed by passages read in this run and reviewed for support."""
 
 import json
+import os
 from dataclasses import dataclass
 from typing import TypeVar
 from urllib.parse import urlsplit
@@ -76,6 +77,7 @@ async def structured(llm: BaseLLMAdapter, schema: type[Model], task: str, payloa
     result, response = await llm.generate_structured(LLMRequest(
         messages=[LLMMessage(role="system", content=system),
                   LLMMessage(role="user", content=json.dumps(payload, ensure_ascii=False))],
+        model=(os.getenv("RESEARCH_REVIEW_MODEL") or None) if role == "research.review" else None,
         temperature=0, max_tokens=max_tokens, metadata={"agent_id": role},
     ), schema)
     metrics.model_name = response.model
@@ -147,8 +149,9 @@ async def review_support(llm: BaseLLMAdapter, question: str, grounded: dict[str,
     return await structured(llm, Review,
         "Judge candidates independently of their author's intent. Relevant means directly helpful for the question. "
         "Entailed means the selected exact quotes together support the entire claim in context, including negation, "
-        "scope, dates and conditions. Reject interpretations that go beyond the quoted material. List only passages "
-        "whose exact quotes participate in supporting that version of the claim. Check whether another passage "
+        "scope, dates and conditions. Reject interpretations that go beyond the quoted material. "
+        "Use the passage_id values in each claim's evidence for supporting_passages, never source IDs. "
+        "List only passages whose exact quotes participate in supporting that version of the claim. Check whether another passage "
         "contradicts it. Report conflicting pairs only for supported, relevant positions about the same scope, "
         "time and entity. Different features, versions or conditions are insufficient to establish contradiction.",
         {"question": question,

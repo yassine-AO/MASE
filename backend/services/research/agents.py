@@ -1,6 +1,7 @@
 """The four Research agents share a private, run-scoped evidence workspace."""
 
 import asyncio
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -141,7 +142,7 @@ class SearchAgent(_ResearchAgent):
         return {"provider": response.provider, "sources_found": len(seen)}
 
 
-def _passages(source: ResearchSource, text: str, question: str) -> list[SourcePassage]:
+def _passages(source: ResearchSource, text: str, question: str, limit: int = 2) -> list[SourcePassage]:
     chunks = []
     for paragraph in text[:24000].split("\n\n"):
         paragraph = " ".join(paragraph.split())
@@ -157,7 +158,25 @@ def _passages(source: ResearchSource, text: str, question: str) -> list[SourcePa
         re.findall(r"\b\w{4,}\b", item[1].casefold()),
     )))
     return [SourcePassage(source_id=source.source_id, passage_id=f"{source.source_id}-P{index}", text=chunk)
-            for index, chunk in ranked[:2]]
+            for index, chunk in ranked[:limit]]
+
+
+def _rerank(question: str, candidates: list[SourcePassage]) -> list[SourcePassage]:
+    """Reorder a bounded lexical shortlist with local multilingual E5."""
+    from backend.adapters.embeddings import embed
+
+    query = embed([question], query=True)[0]
+    vectors = embed([item.text for item in candidates])
+    scores = [sum(a * b for a, b in zip(query, vec, strict=True)) for vec in vectors]
+    selected = []
+    counts: dict[str, int] = {}
+    for index in sorted(range(len(scores)), key=scores.__getitem__, reverse=True):
+        item = candidates[index]
+        count = counts.get(item.source_id, 0)
+        if count < 2:
+            selected.append(item)
+            counts[item.source_id] = count + 1
+    return selected[:16]
 
 
 class SourceReaderAgent(_ResearchAgent):
@@ -178,6 +197,7 @@ class SourceReaderAgent(_ResearchAgent):
                 return exc
 
         seen = set()
+        rerank = config.provider == "tavily" and os.getenv("RESEARCH_RERANK_E5") == "1"
         for index, (source, page) in enumerate(zip(self.work.sources, await asyncio.gather(
             *(read(source) for source in self.work.sources),
         ), strict=True)):
@@ -192,8 +212,11 @@ class SourceReaderAgent(_ResearchAgent):
             read_source = source.model_copy(update={"consulted_url": url, "domain": httpx.URL(url).host,
                                                     "reliability": _reliability(source.provider, url)})
             self.work.sources[index] = read_source
-            self.work.passages.extend(_passages(read_source, page.text, context.user_input))
-        self.work.passages = self.work.passages[:16]
+            self.work.passages.extend(_passages(read_source, page.text, context.user_input, 5 if rerank else 2))
+        if rerank and self.work.passages:
+            self.work.passages = await asyncio.to_thread(_rerank, context.user_input, self.work.passages)
+        else:
+            self.work.passages = self.work.passages[:16]
         return {"sources_read": len(seen), "passages_retained": len(self.work.passages),
                 "unread_sources": {source.source_id: source.read_error for source in self.work.sources if source.read_error}}
 

@@ -33,7 +33,10 @@ Every step uses the existing `AgentRegistry`, `PlanRegistry`, `RuleRouter`, `Age
 | Variable | Default | Behavior |
 | --- | --- | --- |
 | `SEARCH_PROVIDER` | `mock` | `mock` or `tavily` |
-| `TAVILY_API_KEY` | empty | Required for `tavily` |
+| `TAVILY_API_KEY` | empty | Copy from [Tavily](https://app.tavily.com/) into the private .env file. Takes precedence over keyless access. |
+| `TAVILY_ALLOW_KEYLESS` | false | Opt into [limited live access](https://docs.tavily.com/documentation/keyless) with no key when SEARCH_PROVIDER=tavily |
+| `RESEARCH_REVIEW_MODEL` | empty | Optional second model on the same provider for support judgments. Defaults to the proposal model. |
+| `RESEARCH_RERANK_E5` | 0 | Set to 1 after downloading the PDF analyzer weights to rerank up to five lexical candidates per live source with multilingual E5. |
 | `SEARCH_MAX_RESULTS` | `5` | 1–10 sources per question |
 | `SEARCH_TIMEOUT_SECONDS` | `10` | 0.1–20 seconds per Tavily attempt, including response streaming |
 | `SEARCH_MAX_RETRIES` | `1` | 0–2 additional attempts for transient failures |
@@ -43,6 +46,18 @@ Every step uses the existing `AgentRegistry`, `PlanRegistry`, `RuleRouter`, `Age
 Mock mode recognizes supported forms of a single, direct Kafka and RabbitMQ comparison about retention or replay in French or English. It matches the whole question before loading the bundled synthetic pages. Incidental mentions, topic exclusions and extra requests return `insufficient_evidence` with zero citations. Rephrase within the documented comparison forms to rehearse the workflow, for example `Compare Kafka and RabbitMQ message retention and replay.`
 
 Tavily uses the official `POST /search` endpoint and requests basic search, limited results and published dates where provided. Search answers and raw page content are disabled. Missing dates remain absent. HTTP authentication, budget, timeout, rate limit, invalid payload and connectivity errors are classified. The adapter honors bounded `Retry-After` values and stops when the requested wait exceeds two seconds. Research loads search configuration within its own run, and a Tavily error terminates that run. The credentials and provider response bodies stay out of trace errors. Configure billing and provider access before using live mode. [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search)
+
+### Live evaluation setup
+
+Set `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-20b` and `RESEARCH_REVIEW_MODEL=openai/gpt-oss-120b`. Supply the Groq key via `LLM_API_KEY`. Enable Tavily and set `SEARCH_MAX_RETRIES=0` for one search request per search step. Restart the backend after changing the environment. Live queries go to Tavily and selected passages go to the model provider.
+
+For comparable list-price estimates use this .env entry with live Tavily Basic search. The local reader has no external API fee. Each search step counts once even if internal retries are enabled. Remove this override for mock search.
+
+```dotenv
+MASE_TOOL_PRICING_JSON='[{"tool_name":"search","price_per_call_usd":0.008,"source":"https://docs.tavily.com/documentation/api-credits"},{"tool_name":"page_reader","price_per_call_usd":0,"source":"local HTTP reader"}]'
+```
+
+Free credits, keyless access, token caching and plan discounts can reduce actual charges. The estimate excludes local compute. Models from the same family can share errors, so review source dates and evidence manually when scoring quality.
 
 ## Web reading and evidence
 

@@ -274,10 +274,11 @@ class _Execution:
             if not outcome.retryable or attempt > self.policy.max_retries:
                 return outcome
 
+            delay = max(self.policy.retry_delay_seconds, (outcome.details or {}).get("retry_after_seconds", 0))
             remaining_after_fail = self.tracker.remaining_run_seconds()
             if remaining_after_fail is not None and (
                 remaining_after_fail <= 0.0
-                or self.policy.retry_delay_seconds >= remaining_after_fail
+                or delay >= remaining_after_fail
             ):
                 self.tracker.note_limit_exceeded(
                     ErrorCode.GLOBAL_TIMEOUT_ERROR,
@@ -300,8 +301,8 @@ class _Execution:
                 )
 
             attempt += 1
-            await asyncio.sleep(self.policy.retry_delay_seconds)
-            self.tracker.record_retry_wait(self.policy.retry_delay_seconds)
+            await asyncio.sleep(delay)
+            self.tracker.record_retry_wait(delay)
 
     async def _attempt(
         self, step: ExecutionStep, context: AgentContext, attempt: int
@@ -353,6 +354,10 @@ class _Execution:
                     raise ValueError("Mismatched error identifiers.")
                 code = error.error_code
                 retryable = error.retryable
+                if code == ErrorCode.RATE_LIMIT_ERROR and error.details:
+                    retry_after = error.details.get("retry_after_seconds")
+                    if type(retry_after) is int and 0 <= retry_after <= 99_999_999:
+                        custom_details = {"retry_after_seconds": retry_after}
                 if code in _BUDGET_ERROR_CODES:
                     retryable = False
                     custom_message = error.message

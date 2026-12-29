@@ -233,3 +233,18 @@ def test_reader_total_timeout_covers_resolution():
     reader = PublicPageReader(0.01, resolver=slow_dns)
     with pytest.raises(PageReadError, match="timeout"):
         asyncio.run(reader.read("https://public.example/paper"))
+
+
+@pytest.mark.parametrize("key", ["", "test-token"])
+def test_keyless_search_is_opt_in_and_key_has_priority(key):
+    def respond(request):
+        if key:
+            assert request.headers["authorization"] == "Bearer test-token"
+            assert "x-tavily-access-mode" not in request.headers
+        else:
+            assert request.headers["x-tavily-access-mode"] == "keyless"
+            assert "authorization" not in request.headers
+        return httpx.Response(200, json={"results": []})
+
+    adapter = TavilySearchAdapter(key, SearchSettings(allow_keyless=True), transport=httpx.MockTransport(respond))
+    assert not asyncio.run(adapter.search(SearchRequest(query="query"))).results

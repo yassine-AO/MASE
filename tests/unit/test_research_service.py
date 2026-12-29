@@ -196,3 +196,15 @@ def test_redirect_duplicate_cannot_count_as_independent_source(monkeypatch):
     assert result.metrics.sources_found == 3 and result.metrics.sources_read == 1
     assert sum(item.read_error == "duplicate_destination" for item in result.sources) == 2
     assert result.status == "insufficient_evidence" and result.verification == "unavailable"
+
+
+def test_rerank_uses_semantic_similarity_and_preserves_source_diversity(monkeypatch):
+    from backend.adapters import embeddings
+    from backend.services.research.agents import _rerank
+    from backend.services.research.schemas import SourcePassage
+
+    items = [SourcePassage(source_id=s, passage_id=f"{s}-P{i}", text="Example text for semantic ranking.")
+             for i, s in enumerate(["S1", "S1", "S1", "S2"], 1)]
+    monkeypatch.setattr(embeddings, "embed", lambda texts, query=False:
+                        [[1]] if query else [[0.5], [0.9], [0.8], [0.1]])
+    assert _rerank("question", items) == [items[1], items[2], items[3]]
