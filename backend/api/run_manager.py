@@ -16,8 +16,15 @@ from backend.services.brainstorm import BrainstormService
 from backend.services.brainstorm.schemas import SynthesisOutput
 from backend.services.document_analyzer.analysis import DocumentResult, Mode
 from backend.services.document_analyzer.service import DocumentService
+from backend.services.research.schemas import ResearchResult
+from backend.services.research.service import ResearchService
 
 logger = logging.getLogger(__name__)
+RESULT_SCHEMAS = {
+    ServiceType.BRAINSTORM: SynthesisOutput,
+    ServiceType.DOCUMENT_ANALYZER: DocumentResult,
+    ServiceType.RESEARCH: ResearchResult,
+}
 
 
 class RunManager:
@@ -26,6 +33,7 @@ class RunManager:
         repository: TraceRepository,
         brainstorm: BrainstormService,
         documents: DocumentService,
+        research: ResearchService,
         *,
         pricing: PricingCatalog | None = None,
     ) -> None:
@@ -33,6 +41,7 @@ class RunManager:
         self.brainstorm = brainstorm
         self.documents = documents
         self.pricing = pricing if pricing is not None else brainstorm.pricing
+        self.research = research
         self._writers: set[asyncio.Task[None]] = set()
         self._engines: dict[UUID, asyncio.Task] = {}
         self._stopping = False
@@ -52,6 +61,8 @@ class RunManager:
                 effective_policy = ExecutionPolicy(
                     timeout_seconds=300, run_timeout_seconds=600, max_retries=0
                 )
+            elif state.service == ServiceType.RESEARCH:
+                effective_policy = self.research.default_policy
             else:
                 effective_policy = self.brainstorm.policy
         effective_pricing = pricing if pricing is not None else self.pricing
@@ -89,8 +100,7 @@ class RunManager:
             async for event in stream.subscribe():
                 if isinstance(event, RunCompletedEvent):
                     # Keep the terminal database state compatible with the public result contract.
-                    schema = DocumentResult if state.service == ServiceType.DOCUMENT_ANALYZER else SynthesisOutput
-                    schema.model_validate(event.payload.final_result)
+                    RESULT_SCHEMAS[state.service].model_validate(event.payload.final_result)
                 summary_json = (
                     stream.execution_summary.model_dump(mode="json")
                     if event.event_type in TERMINAL_EVENTS and stream.execution_summary is not None
@@ -132,6 +142,8 @@ class RunManager:
                 await self.documents.run(
                     state, stream, upload_id, mode, policy=policy, pricing=pricing
                 )
+            elif state.service == ServiceType.RESEARCH:
+                await self.research.run(state, stream, policy=policy, pricing=pricing)
             else:
                 await self.brainstorm.run(
                     state.user_input, stream=stream, policy=policy, pricing=pricing

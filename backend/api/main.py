@@ -20,6 +20,7 @@ from backend.database.repository import TraceRepository
 from backend.services.document_analyzer.index import DocumentIndex
 from backend.services.document_analyzer.service import DocumentService
 from backend.services.brainstorm import BrainstormService
+from backend.services.research.service import ResearchService
 
 logger = logging.getLogger(__name__)
 _WRITER_LOCK = 6135206001
@@ -29,6 +30,7 @@ def create_app(
     settings: Settings | None = None,
     brainstorm: BrainstormService | None = None,
     *,
+    research: ResearchService | None = None,
     pricing: PricingCatalog | None = None,
 ) -> FastAPI:
     settings = settings if settings is not None else Settings.from_env()
@@ -54,10 +56,12 @@ def create_app(
                         else BrainstormService(llm=create_llm_adapter(), pricing=pricing)
                     )
                     index = DocumentIndex(repo.sessions, settings.upload_dir.resolve())
+                    research_service = research if research is not None else ResearchService(service.llm)
                     manager = RunManager(
                         repo,
                         service,
                         DocumentService(index, service.llm),
+                        research_service,
                         pricing=pricing,
                     )
                     api.state.repository = repo

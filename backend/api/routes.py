@@ -19,6 +19,7 @@ from backend.database.models import UploadRow
 from backend.database.repository import ACTIVE, TraceRepository
 from backend.schemas.enums import RunStatus, ServiceType
 from backend.schemas.run import RunState
+from backend.services.research.agents import search_query
 
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger(__name__)
@@ -42,8 +43,11 @@ async def create_run(body: CreateRun, request: Request, response: Response) -> R
                 raise HTTPException(404, "Unknown upload.")
     elif body.mode or body.upload_id:
         raise HTTPException(422, "Only document runs accept PDF options.")
-    elif body.service != ServiceType.BRAINSTORM:
-        raise HTTPException(503, "Service unavailable.")
+    elif body.service == ServiceType.RESEARCH:
+        try:
+            search_query(body.prompt)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
     repository(request)
     state = RunState(service=body.service, user_input=body.prompt)
     await request.app.state.run_manager.submit(

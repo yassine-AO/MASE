@@ -4,6 +4,8 @@
 >
 > React displays live agent activity, structured results and historical playback. FastAPI accepts Brainstorm runs, streams typed events, and stores execution traces in PostgreSQL. See the [API and trace storage guide](docs/architecture/fastapi-and-trace-storage.md), the [Brainstorm guide](docs/architecture/brainstorm-service.md), and the [runtime guide](docs/architecture/orchestration-and-message-bus.md).
 >
+> **Task 09 — Research Engine.** Search, source reading, evidence verification and synthesis use the existing orchestration and replay stack. See the [Research service guide](docs/architecture/research-service.md).
+>
 > **Task 10 — Trace Replay & Execution Limits.** Ordered zero-execution trace replay (`GET /api/v1/runs/{run_id}/replay`, `WS /api/v1/runs/{run_id}/events`), per-run execution limits (`ExecutionPolicy`), centralized budget/timeout enforcement, and cost observability. See the [Trace Replay and Execution Limits guide](docs/architecture/trace-replay-and-execution-limits.md).
 
 ---
@@ -102,6 +104,8 @@ Generates, evaluates, critiques, and improves ideas through structured multi-age
 
 Searches for information, analyzes sources, verifies facts, and produces structured research reports.
 
+Select **Research** in the workspace or send `service: "research"` to `POST /api/v1/runs`. The offline default uses labeled synthetic fixtures. Use the [Research service guide](docs/architecture/research-service.md) for provider configuration and validation limits.
+
 - **Example request:** *"Compare the main consensus mechanisms used in modern Layer-1 blockchains with recent trade-offs."*
 - **Expected result:** A synthesized research report comparing the mechanisms, highlighting verified facts, and citing the analyzed sources.
 
@@ -181,7 +185,7 @@ MASE/
 - `backend/agents/` — Defines BaseAgent for service implementations.
 - `backend/services/` — Will contain the high-level service workflows built on top of the core engine.
 - `backend/services/brainstorm/` — Implements the Brainstorm Engine workflow (idea generation, critique, feasibility analysis, and synthesis).
-- `backend/services/research/` — Will implement the Research Engine workflow (information retrieval, source analysis, and fact verification).
+- `backend/services/research/` — Runs the Research Engine plan and verifies quote provenance and evidence support.
 - `backend/services/document_analyzer/` — Indexes PDF passages, retrieves evidence and validates quotes for page-referenced summaries and answers.
 - `backend/adapters/` — Provides unified adapter interfaces to external APIs and tools (e.g., `BaseLLMAdapter`, `MockLLMAdapter`, `OpenAICompatibleLLMAdapter`).
 - `backend/router/` — Selects a Brainstorm plan using deterministic rules.
@@ -259,7 +263,7 @@ The project is developed by a team of three engineering students with provisiona
 
 ## I. Current Project Status
 
-The Brainstorm engine supports the Simple, Standard, and Advanced plans. The API accepts concurrent runs and makes the PostgreSQL journal available through REST and WebSocket. Document Analyzer uses the same orchestration and trace APIs. Research and learned routing are future work.
+The Brainstorm engine supports the Simple, Standard, and Advanced plans. The API accepts concurrent runs and makes the PostgreSQL journal available through REST and WebSocket. Document Analyzer and Research use the same orchestration and trace APIs. Learned routing is future work.
 
 After installing the backend dependencies, run the offline scenarios from the repository root.
 

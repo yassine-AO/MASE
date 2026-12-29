@@ -1,0 +1,26 @@
+{
+  "synthetic": true,
+  "pages": [
+    {
+      "title": "Synthetic fixture — Apache Kafka retention and replay",
+      "url": "https://kafka.mase.example/retention",
+      "rank": 1,
+      "snippet": "Synthetic overview of Kafka log retention and replay.",
+      "text": "Kafka retains records according to topic retention settings independently of consumer reads. A Kafka consumer can seek to an earlier offset and replay records that are still retained."
+    },
+    {
+      "title": "Synthetic fixture — RabbitMQ queues",
+      "url": "https://rabbitmq.mase.example/queues",
+      "rank": 2,
+      "snippet": "Synthetic overview of acknowledged messages in RabbitMQ queues.",
+      "text": "In a conventional RabbitMQ queue, a consumer acknowledgement allows the broker to remove that delivery. A conventionally acknowledged and removed message cannot be replayed from that queue."
+    },
+    {
+      "title": "Synthetic fixture — RabbitMQ Streams",
+      "url": "https://rabbitmq.mase.example/streams",
+      "rank": 3,
+      "snippet": "Synthetic overview of retained messages in RabbitMQ Streams.",
+      "text": "RabbitMQ Streams retain messages in an append-only log and support replay from offsets while the messages remain within retention. RabbitMQ Streams and conventional RabbitMQ queues have different replay semantics."
+    }
+  ]
+}

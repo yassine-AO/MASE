@@ -255,6 +255,21 @@ h3 {
   padding: 22px 24px;
   margin-bottom: 14px;
 }
+.service-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+}
+.service-choice select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  color-scheme: dark;
+}
 .composer:focus-within {
   border-color: #66d9ec;
   box-shadow: 0 0 24px #3beaff10;

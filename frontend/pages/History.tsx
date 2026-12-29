@@ -101,7 +101,8 @@ export default function HistoryPage() {
                 <strong title={item.plan_id ?? undefined}>
                   {plans.get(item.plan_id ?? "") ??
                     item.plan_id ??
-                    (item.service === "document_analyzer" ? "PDF" : "Brainstorm")}
+                    (item.service === "document_analyzer" ? "PDF" :
+                      item.service === "research" ? "Research" : "Brainstorm")}
                 </strong>
                 <code title={item.run_id}>{item.run_id.slice(0, 8)}</code>
                 {item.total_tokens != null && (

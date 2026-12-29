@@ -26,24 +26,29 @@ export default function Workspace({
   submit: (data: RunLinks) => void;
 }) {
   const [prompt, setPrompt] = useState("");
+  const [service, setService] = useState<"brainstorm" | "research">("brainstorm");
   const input = useRef<HTMLTextAreaElement>(null);
   return (
     <>
       <section className="hero">
         <Wave />
-        <b className="label">Brainstorm</b>
-        <h1>
-          Quelle idée <span>explorer ?</span>
-        </h1>
-        <p>
-          Décrivez votre défi et laissez les agents explorer les possibilités.
-        </p>
+        {service === "research" ? <>
+          <b className="label">Research</b>
+          <h1>Quelle question <span>documenter ?</span></h1>
+          <p>Les agents recherchent des sources et vérifient les preuves citées.</p>
+        </> : <>
+          <b className="label">Brainstorm</b>
+          <h1>Quelle idée <span>explorer ?</span></h1>
+          <p>Décrivez votre défi et laissez les agents explorer les possibilités.</p>
+        </>}
       </section>
       <PromptForm
         input={input}
         prompt={prompt}
         onChange={setPrompt}
         submit={submit}
+        service={service}
+        onService={setService}
       />
       <h2 className="examplesTitle">Exemples de demandes</h2>
       <div className="grid">
@@ -52,6 +57,7 @@ export default function Workspace({
             className="card example"
             key={title}
             onClick={() => {
+              setService("brainstorm");
               setPrompt(text);
               input.current?.focus();
             }}

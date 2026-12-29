@@ -402,7 +402,10 @@ class _Execution:
         }
         if custom_details:
             details.update(custom_details)
-        default_msg = "Agent timed out." if code == ErrorCode.TIMEOUT_ERROR else "Agent step failed."
+        default_msg = {
+            ErrorCode.TIMEOUT_ERROR: "Agent timed out.",
+            ErrorCode.SEARCH_CONFIGURATION_ERROR: "Check the SEARCH_* settings and the Tavily API key.",
+        }.get(code, "Agent step failed.")
         return ErrorResponse(
             error_code=code,
             message=custom_message or default_msg,

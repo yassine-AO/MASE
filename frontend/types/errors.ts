@@ -15,6 +15,7 @@ export type ErrorCode =
   | "TOKEN_BUDGET_EXCEEDED"
   | "COST_BUDGET_EXCEEDED"
   | "TOOL_CALL_LIMIT_EXCEEDED"
+  | "SEARCH_CONFIGURATION_ERROR"
   | "INTERNAL_ERROR";
 
 export interface ErrorResponse {

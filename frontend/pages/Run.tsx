@@ -2,6 +2,7 @@ import type { RunLinks } from "../types/run";
 import { useRun } from "../hooks/useRun";
 import Timeline from "../components/Timeline";
 import DocumentResult from "../components/DocumentResult";
+import ResearchResult from "../components/ResearchResult";
 import Result from "../components/Result";
 import RunMetricsCard from "../components/RunMetricsCard";
 import { statuses } from "../components/runStatus";
@@ -16,7 +17,8 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
   const finished = !!detail && !["running", "pending"].includes(detail.status);
   return (
     <>
-      <b className="label">{plan || (detail?.service === "document_analyzer" ? "PDF" : "Brainstorm")}</b>
+      <b className="label">{plan || (detail?.service === "document_analyzer" ? "PDF" :
+        detail?.service === "research" ? "Research" : "Brainstorm")}</b>
       <h1>Simulation</h1>
       <code>{run.run_id}</code>
       <p role="status">
@@ -54,6 +56,7 @@ export default function Run({ run, fresh }: { run: RunLinks; fresh: boolean }) {
       />
       <div className={detail?.final_result ? "split" : ""}>
         {detail?.final_result && (
+          "findings" in detail.final_result ? <ResearchResult result={detail.final_result} /> :
           "citations" in detail.final_result ?
           <DocumentResult result={detail.final_result} /> :
           <Result result={detail.final_result} events={events} />
