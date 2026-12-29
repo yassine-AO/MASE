@@ -188,7 +188,10 @@ class _Execution:
 
         return ErrorResponse(
             error_code=code,
-            message="Agent timed out." if code == ErrorCode.TIMEOUT_ERROR else "Agent step failed.",
+            message={
+                ErrorCode.TIMEOUT_ERROR: "Agent timed out.",
+                ErrorCode.SEARCH_CONFIGURATION_ERROR: "Check the SEARCH_* settings and the Tavily API key.",
+            }.get(code, "Agent step failed."),
             run_id=context.run_id,
             step_id=step.step_id,
             agent_id=step.agent_id,

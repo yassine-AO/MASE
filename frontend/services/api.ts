@@ -9,6 +9,7 @@ import type {
   RunTrace,
   RunStatus,
   RunSummary,
+  ResearchClaim,
 } from "../types/run";
 import type { UploadReceipt } from "../types/upload";
 import { request } from "./http";
@@ -53,6 +54,24 @@ function isDetail(run: RunDetail, id: string) {
     return false;
   const result = run.final_result;
   if (!result) return run.status !== "completed";
+  if ("findings" in result) {
+    const claim = (item: ResearchClaim) =>
+      typeof item?.claim_id === "string" && typeof item.claim === "string" &&
+      ["fact", "interpretation"].includes(item.kind) &&
+      Array.isArray(item.citations) && item.citations.length > 0 && item.citations.every(citation =>
+        Number.isSafeInteger(citation?.number) && citation.number > 0 &&
+        typeof citation.source_id === "string" && typeof citation.passage_id === "string" &&
+        typeof citation.url === "string" && typeof citation.quote === "string");
+    return run.service === "research" && ["mock", "tavily"].includes(result.provider) &&
+      typeof result.language === "string" && typeof result.summary === "string" &&
+      Array.isArray(result.findings) && result.findings.every(claim) &&
+      Array.isArray(result.sources) && result.sources.every(source =>
+        typeof source?.source_id === "string" && typeof source.title === "string" &&
+        (source.consulted_url === null || typeof source.consulted_url === "string")) &&
+      Array.isArray(result.limitations) && result.limitations.every(item => typeof item === "string") &&
+      Array.isArray(result.contradictions) && result.contradictions.every(conflict =>
+        Array.isArray(conflict?.positions) && conflict.positions.length === 2 && conflict.positions.every(claim));
+  }
   if ("citations" in result) {
     return run.service === "document_analyzer" && validId(result.upload_id) &&
       Number.isInteger(result.page_count) && typeof result.extractive === "boolean" &&
@@ -123,7 +142,8 @@ export const api = {
       { signal },
     );
   },
-  create: (prompt: string, signal?: AbortSignal, pdf?: { upload_id: string; mode: "qa" | "summary" }) =>
+  create: (prompt: string, signal?: AbortSignal, pdf?: { upload_id: string; mode: "qa" | "summary" },
+    service: "brainstorm" | "research" = "brainstorm") =>
     request<RunAccepted>(
       runs,
       (run) =>
@@ -140,7 +160,7 @@ export const api = {
         signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          service: pdf ? "document_analyzer" : "brainstorm",
+          service: pdf ? "document_analyzer" : service,
           ...pdf,
           prompt,
         } satisfies CreateRun),
