@@ -1,0 +1,20 @@
+{
+  "service": "research",
+  "prompt": "What is the default transaction isolation level in PostgreSQL according to the PostgreSQL documentation?",
+  "status": "failed",
+  "checks": {},
+  "ms": 13477.653999999999,
+  "usd": 0.00849325,
+  "error": {
+    "error_code": "RATE_LIMIT_ERROR",
+    "message": "Agent step failed.",
+    "run_id": "159d9abd-2d0f-4c29-93f6-6981f6c14014",
+    "step_id": "verify",
+    "agent_id": "research.verify",
+    "retryable": false,
+    "details": {
+      "attempt": 1,
+      "max_attempts": 1
+    }
+  }
+}

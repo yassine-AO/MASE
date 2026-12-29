@@ -129,6 +129,12 @@ def _build_rule_patterns(
 _COMPILED_BRAINSTORM_RULES = _build_rule_patterns(BRAINSTORM_RULES)
 
 
+def matching_levels(normalized_text: str) -> list[str]:
+    """All matching plan IDs before priority resolves conflicts."""
+    return [plan for _, plan, patterns in _COMPILED_BRAINSTORM_RULES
+            if any(pattern.search(normalized_text) for pattern in patterns)]
+
+
 def evaluate_brainstorm_rule(normalized_text: str) -> tuple[str, str]:
     """Evaluate ordered Brainstorm rules and return (rule_id, plan_id)."""
     for rule_id, plan_id, patterns in _COMPILED_BRAINSTORM_RULES:

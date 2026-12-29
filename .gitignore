@@ -92,6 +92,7 @@ ml/models/*
 ml/datasets/*.parquet
 ml/datasets/*.csv
 ml/datasets/*.jsonl
+ml/results/local/
 wandb/
 mlruns/
 

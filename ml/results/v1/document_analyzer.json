@@ -1,0 +1,21 @@
+{
+  "service": "document_analyzer",
+  "prompt": "How much electricity did the rooftop panels generate in July?",
+  "status": "completed",
+  "checks": {
+    "correct": true,
+    "page": true,
+    "grounded": true
+  },
+  "ms": 13449.103,
+  "usd": 0.00011569,
+  "error": null,
+  "citations": [
+    {
+      "claim": "The rooftop panels generated 740 kWh of electricity in July.",
+      "source": 1,
+      "quote": "Solar station audit. In July the rooftop panels generated 740 kWh of electricity.",
+      "page": 2
+    }
+  ]
+}
