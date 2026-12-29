@@ -76,12 +76,14 @@ class SearchSettings(BaseModel):
     max_results: int = Field(default=5, ge=1, le=10)
     timeout: float = Field(default=10, ge=0.1, le=20)
     retries: int = Field(default=1, ge=0, le=2)
+    allow_keyless: bool = False
     read_timeout: float = Field(default=8, ge=0.1, le=15)
 
     @classmethod
     def from_env(cls) -> "SearchSettings":
         try:
             return cls(
+                allow_keyless=os.getenv("TAVILY_ALLOW_KEYLESS", "false"),
                 provider=os.getenv("SEARCH_PROVIDER", "mock").strip().lower(),
                 max_results=os.getenv("SEARCH_MAX_RESULTS", "5"),
                 timeout=os.getenv("SEARCH_TIMEOUT_SECONDS", "10"),
@@ -194,7 +196,7 @@ def _normalize_hits(payload: _TavilyPayload, limit: int) -> list[SearchResult]:
 
 class TavilySearchAdapter(BaseSearchAdapter):
     def __init__(self, api_key: str, settings: SearchSettings, *, transport: httpx.AsyncBaseTransport | None = None):
-        if not api_key.strip():
+        if not api_key.strip() and not settings.allow_keyless:
             raise SearchAdapterError("Set TAVILY_API_KEY to use the Tavily search provider.",
                                      ErrorCode.SEARCH_CONFIGURATION_ERROR)
         self._key = api_key.strip()
@@ -202,7 +204,11 @@ class TavilySearchAdapter(BaseSearchAdapter):
         self._transport = transport
 
     async def search(self, request: SearchRequest) -> SearchResponse:
-        headers = {"Authorization": f"Bearer {self._key}", "Accept-Encoding": "identity"}
+        headers = {"Accept-Encoding": "identity"}
+        if self._key:
+            headers["Authorization"] = f"Bearer {self._key}"
+        else:
+            headers["X-Tavily-Access-Mode"] = "keyless"
         body = {"query": request.query, "max_results": request.max_results, "search_depth": "basic",
                 "auto_parameters": False, "include_answer": False, "include_raw_content": False,
                 "include_published_date": True}

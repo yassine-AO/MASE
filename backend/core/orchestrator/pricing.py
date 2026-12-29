@@ -66,6 +66,20 @@ class CostEstimate:
 # Official OpenAI API standard pricing verified from openai.com on 2026-12-29.
 VERIFIED_DEFAULT_LLM_PRICING: tuple[ModelPricing, ...] = (
     ModelPricing(
+        provider="groq",
+        model="openai/gpt-oss-120b",
+        input_price_per_million_usd=0.33,
+        output_price_per_million_usd=0.71,
+        source="https://console.groq.com/docs/model/openai/gpt-oss-120b",
+    ),
+    ModelPricing(
+        provider="groq",
+        model="openai/gpt-oss-20b",
+        input_price_per_million_usd=0.17,
+        output_price_per_million_usd=0.36,
+        source="https://console.groq.com/docs/model/openai/gpt-oss-20b",
+    ),
+    ModelPricing(
         provider="openai",
         model="gpt-4o-mini",
         input_price_per_million_usd=0.15,

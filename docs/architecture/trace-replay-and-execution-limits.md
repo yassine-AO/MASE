@@ -103,6 +103,7 @@ Each run owns an isolated `RunBudgetTracker` (`backend/core/orchestrator/budget.
 Formula:
 $$\text{estimated\_cost\_usd} = \frac{\text{prompt\_tokens}}{1\,000\,000} \times \text{input\_price\_per\_million\_usd} + \frac{\text{completion\_tokens}}{1\,000\,000} \times \text{output\_price\_per\_million\_usd}$$
 
+- Groq list rates per million input and output tokens are $0.17 and $0.36 for [GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b), and $0.33 and $0.71 for [GPT-OSS 120B](https://console.groq.com/docs/model/openai/gpt-oss-120b). Estimates apply standard input rates to all prompt tokens.
 - **Verified default:** `openai / gpt-4o-mini` (`$0.15 / 1M` input, `$0.60 / 1M` output, verified on `openai.com/api/pricing` on `2026-12-29`).
 - **Configurable:** `MASE_LLM_PRICING_JSON` and `MASE_TOOL_PRICING_JSON` environment variables or explicit `PricingCatalog`.
 - **Unknown & Mock Policy:** `mock` and unpriced models/tools report `cost_known=False`, `estimated_cost_usd=None` (`cost_status="not_applicable_mock"` or `"unknown"`). Unknown costs are **never** coerced to `0.0`.
@@ -139,5 +140,5 @@ Migration `backend/database/migrations/versions/0003_task10_execution_limits.py`
 
 ## 9. Known Limitations & Contribution to Tasks 11–12
 
-- **Known limitations:** Pre-call token reservation uses a `~4 chars/token` heuristic because providers do not report exact tokenization before inference; remote calls already dispatched cannot be cancelled retroactively; `PricingCatalog` ships only verified `openai:gpt-4o-mini` rates by default so other providers/tools require `MASE_LLM_PRICING_JSON` / `MASE_TOOL_PRICING_JSON`; Research service (PR #9) lives on an unmerged branch and is validated separately without mixing commits.
+- Pre-call reservations use an approximate four characters per token. Cancellation cannot undo a dispatched request. Configure rates for additional providers and tools via `MASE_LLM_PRICING_JSON` and `MASE_TOOL_PRICING_JSON`. See the [Research setup](research-service.md#live-evaluation-setup) for Tavily pricing.
 - **Tasks 11 & 12 readiness:** Every persisted run now captures `service`, `plan_id`, `status`, `error_code`, `duration_ms`, `agent_duration_ms`, `llm_duration_ms`, `total_tokens`, `llm_calls`, `tool_calls`, `estimated_cost_usd`, and `cost_known` directly in `runs.execution_summary` for benchmark aggregation (Task 11) and offline learned-router training (Task 12).

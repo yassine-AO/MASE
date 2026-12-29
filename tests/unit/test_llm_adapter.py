@@ -123,6 +123,7 @@ def test_openai_compatible_adapter_maps_http_errors_without_leaking_secrets(
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             status_code,
+            headers={"Retry-After": "7"},
             json={"error": {"message": "secret-test-key rejected by upstream"}},
         )
 
@@ -136,6 +137,8 @@ def test_openai_compatible_adapter_maps_http_errors_without_leaking_secrets(
 
     assert exc_info.value.error_code == expected_code
     assert exc_info.value.retryable is expected_retryable
+    if status_code == 429:
+        assert exc_info.value.details == {"retry_after_seconds": 7}
     assert "secret-test-key" not in str(exc_info.value)
 
 
@@ -158,6 +161,7 @@ def test_openai_compatible_adapter_maps_timeout_and_rejects_blank_key():
 
 
 def test_create_llm_adapter_factory(monkeypatch):
+    monkeypatch.delenv("LLM_MODEL", raising=False)
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     adapter = create_llm_adapter()
     assert isinstance(adapter, MockLLMAdapter)

@@ -879,3 +879,23 @@ def test_correction3_tool_financial_budget_strict_unpriced_free_priced_and_concu
     assert s_conc.tool_calls_blocked == 1
     assert s_conc.budget.reserved_cost_usd == 0.0
     assert s_conc.estimated_cost_usd == pytest.approx(0.005)
+
+
+def test_provider_retry_after_cannot_exceed_run_deadline():
+    def limited(_):
+        raise LLMAdapterError("limited", error_code=ErrorCode.RATE_LIMIT_ERROR,
+                              retryable=True, details={"retry_after_seconds": 30})
+
+    service = BrainstormService(
+        llm=MockLLMAdapter(responses={"brainstorm.generator": limited}),
+        policy=ExecutionPolicy(timeout_seconds=1, run_timeout_seconds=2, retry_delay_seconds=0),
+    )
+    result = _run(service.run("Ideas"))
+    assert result.run_state.errors[0].error_code == ErrorCode.GLOBAL_TIMEOUT_ERROR
+
+
+def test_groq_list_price_estimates():
+    catalog = PricingCatalog()
+    for size, cost in (("20b", 0.53), ("120b", 1.04)):
+        price = catalog.lookup_llm("groq", f"openai/gpt-oss-{size}")
+        assert price.calculate_cost_usd(1_000_000, 1_000_000) == pytest.approx(cost)
