@@ -100,7 +100,7 @@ test("simulation réelle, historique et rejeu", async ({ page }) => {
     buffer: pdf,
   });
   await expect(page.getByRole("status")).toContainText("atelier.pdf");
-  await page.getByText("Générer des idées").click();
+  await page.getByText("Évaluer un projet").click();
   const streamed: { event_id: string; sequence_number: number }[] = [];
   const stream = page.waitForEvent("websocket", (socket) =>
     new URL(socket.url()).pathname.endsWith("/events"),
@@ -151,6 +151,7 @@ test("simulation réelle, historique et rejeu", async ({ page }) => {
   );
   expect(streamed).toEqual(recorded);
   expect(trace.messages.length).toBeGreaterThan(0);
+  await expect(page.getByRole("region", { name: "Décision de routage" })).toContainText("4 agents");
   await expect(page.locator(".overview")).toHaveText(summary);
   await expect(page.locator(".references summary").first()).toBeVisible();
   await page.reload();

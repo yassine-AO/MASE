@@ -59,7 +59,7 @@ function describe(event: TraceEvent): string[] {
     case "run.created":
       return [payload.user_input];
     case "plan.selected":
-      return [payload.plan_id + " · " + payload.step_count + " étapes"];
+      return [payload.plan_id + " · " + payload.step_count + (payload.step_count === 1 ? " étape" : " étapes")];
     case "agent.started":
       return [payload.step_id];
     case "agent.completed":

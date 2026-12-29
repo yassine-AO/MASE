@@ -34,6 +34,7 @@ export default function Result({
   result: SynthesisOutput;
   events: TraceEvent[];
 }) {
+  const direct = events.some((e) => e.event_type === "plan.selected" && e.payload.routing?.strategy === "single");
   const ideas = [...result.recommended_ideas].sort(
     (a, b) => a.priority_rank - b.priority_rank,
   );
@@ -41,7 +42,7 @@ export default function Result({
     <section className="card result" aria-labelledby="synthesis">
       <h2 id="synthesis" className="row">
         <Sparkles />
-        Synthèse
+        {direct ? "Réponse" : "Synthèse"}
       </h2>
       <p className="overview">{result.summary}</p>
       <h2>Recommandations</h2>
@@ -91,7 +92,7 @@ export default function Result({
                 <Items items={idea.action_plan} ordered />
               </>
             )}
-            <IdeaReferences events={events} ideaId={idea.idea_id} />
+            {!direct && <IdeaReferences events={events} ideaId={idea.idea_id} />}
           </div>
         </details>
       ))}

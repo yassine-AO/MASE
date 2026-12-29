@@ -93,6 +93,7 @@ ml/datasets/*.parquet
 ml/datasets/*.csv
 ml/datasets/*.jsonl
 ml/results/local/
+ml/results/blind30/cache/
 wandb/
 mlruns/
 

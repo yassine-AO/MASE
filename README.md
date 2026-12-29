@@ -22,11 +22,11 @@ Many LLM-based applications rely on either a single general-purpose prompt or a 
 - **Single-agent setups** struggle on complex tasks that benefit from structured division of labor, critique, source verification, or document grounding.
 - **Lack of observability** makes it difficult to inspect why an agent pipeline succeeded or failed, or to compare alternative agent configurations objectively.
 
-### Why Multi-Agent Orchestration & Learned Routing
+### Adaptive routing
 
 Multi-agent orchestration breaks complex requests into focused roles—such as generating ideas, critiquing weaknesses, verifying facts, or extracting citations—coordinated through a shared architecture.
 
-The core innovation of MASE V2 is its **Learned Router**. Instead of relying solely on static `if/else` rules or always invoking the maximum number of agents, the Learned Router predicts which valid agent configuration will best balance three competing objectives for a given request:
+The [hybrid Brainstorm router](docs/architecture/brainstorm-service.md#hybrid-routing) uses rules and a bounded model call for ambiguous requests. Simple and standard requests go to one agent. Advanced work goes to four agents. The [benchmark](ml/README.md) compares three objectives.
 
 - **Response quality**
 - **Execution cost**
@@ -34,7 +34,7 @@ The core innovation of MASE V2 is its **Learned Router**. Instead of relying sol
 
 ### Academic Objective
 
-The main academic objective of MASE V2 is to design, implement, and empirically evaluate an observable multi-agent orchestration engine where routing decisions are informed by offline machine learning trained on structured execution traces and benchmark evaluations.
+We evaluate when extra agents improve answers enough to justify their cost and latency. Training a separate learned router remains deferred.
 
 ---
 
@@ -44,26 +44,26 @@ A typical request flows through MASE V2 as follows:
 
 1. **User Request:** The user submits a request (and optionally uploads a document) through the React frontend.
 2. **API Reception:** FastAPI receives the request, validates its schema, and forwards it to the engine.
-3. **Routing Decision:** The **Learned Router** selects a valid configuration of agents suited to the request.
+3. Brainstorm selects a direct or advanced plan. Research and Document Analyzer keep their own evidence pipelines.
 4. **Orchestration:** The **Orchestrator** takes the selected configuration and manages execution order, agent dependencies, and workflow completion.
 5. **Agent Communication:** Specialized agents exchange structured messages through the **Message Bus** and read/write intermediate context in **Shared Memory**.
 6. **External Capabilities:** Agents access external tools and capabilities (such as LLM APIs, web search, or PDF parsing) through the **Adapter Layer**.
 7. **Response Synthesis:** The system combines the agents' outputs into a final structured response returned to the user.
 8. **Trace Capture:** Execution events, messages, timings, and costs are saved in the **Trace Store** for **Simulation Replay** and **Evaluation**.
-9. **Offline Router Training:** An offline ML pipeline uses benchmark results and historical traces to train and improve future routing decisions.
+9. Offline evaluation compares saved runs and matched prompts.
 
 ### Router vs. Orchestrator
 
-- **Learned Router (Selection):** Decides *which* valid agent configuration should handle a request, optimizing for quality, cost, and latency.
+- The hybrid router selects a registered plan.
 - **Orchestrator (Execution):** Executes the chosen configuration—managing step ordering, dependencies, parallel or sequential execution, and state transitions.
 
-> **Note on Training:** Model training does **not** occur automatically after every user request. Routing models are trained and evaluated **offline** using curated datasets, execution traces, and benchmark runs.
+> Offline training is a future option. Running a simulation does not train a model.
 
 ---
 
 ## C. Target Architecture
 
-- **Learned Router:** Selects an appropriate agent configuration for an incoming request based on learned trade-offs between quality, cost, and latency.
+- The hybrid router combines deterministic rules with a model classifier for ambiguous Brainstorm requests.
 - **Orchestrator:** Coordinates the execution lifecycle of the selected agents, enforcing dependencies and execution order.
 - **Agent Registry:** Maintains metadata about available agents, their capabilities, input/output contracts, and valid configurations.
 - **Message Bus:** Provides structured, traceable message passing between agents during a simulation run.
